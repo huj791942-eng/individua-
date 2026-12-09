@@ -120,67 +120,54 @@ Comment on the set:
 - Above 100% MAR (short-selling SO) risk grows faster than return: at 150% MAR, E = 31.02% but σ = 38.53%.
 - Portfolios below the lowest-risk point (more SO than about 30%) are inefficient: another mix offers a higher return for the same risk. The exact minimum-variance and optimal risky portfolios are found by formula in parts c to e.
 
-PART C - WORKING
+PART C - WORKING (report text)
 ======================================================================
-Step 1 - Risk-free rate
-Both MAR (Nasdaq) and SO (NYSE) are listed in the United States, so the risk-free rate is proxied by the yield on the latest 13-week (3-month) US Treasury bill. A T-bill is a short-term obligation of the US government, so it has negligible default risk, and its short maturity means its price hardly moves when interest rates change.
-Security: US Treasury bill, 13-week, CUSIP 912797WK9
-Auction date: 7 December 2026 (the latest 13-week auction before the analysis date, 9 December 2026)
-Issue date: 10 December 2026;  maturity date: 11 March 2027 (91 days)
-Auction price: $98.924431 per $100 face value;  high (discount) rate 4.255%;  investment rate 4.361%
-rf = 4.361%, the investment rate (bond-equivalent yield). It is an annual yield on the amount actually paid for the bill, on a 365-day year, so it is comparable with the annualised expected returns from part a. The discount rate (4.255%) is calculated on the face value and a 360-day year, so it understates the return earned.
-Check, both published rates follow from the price:
-  investment rate = (100 − P) / P x 365 / days = (100 − 98.924431) / 98.924431 x 365 / 91 = 4.361%
-  discount rate = (100 − P) / 100 x 360 / days = (100 − 98.924431) / 100 x 360 / 91 = 4.255%
-Reference (Harvard): U.S. Department of the Treasury, Bureau of the Fiscal Service (2026) Treasury auction results: 13-week bill, CUSIP 912797WK9, auction date 7 December 2026. Available at: https://www.treasurydirect.gov/instit/annceresult/press/preanre/2026/R_20261207_1.pdf (Accessed: 9 December 2026).
+Risk-free rate
+Both stocks are listed in the United States, so the risk-free rate is proxied by the yield on the latest 13-week US Treasury bill, a short-term government security with negligible default risk (U.S. Department of the Treasury, Bureau of the Fiscal Service, 2026). The bill (CUSIP 912797WK9) was auctioned on 7 December 2026, issued on 10 December 2026 and matures on 11 March 2027 (91 days). Its investment rate of 4.361% is used as rf: unlike the 4.255% discount rate, it is an annual yield on the price paid ($98.924431 per $100), on a 365-day basis, so it is comparable with the annualised returns in part a.
 
-Step 2 - Weights of the optimal risky portfolio (ORP)
-w1 = {[E(r1) − rf]σ2² − [E(r2) − rf]ρ12σ1σ2} / {[E(r1) − rf]σ2² + [E(r2) − rf]σ1² − [E(r1) − rf + E(r2) − rf]ρ12σ1σ2}
-w2 = 1 − w1
-Inputs (part a): E(r1) = 25.37063772%, E(r2) = 14.06866395%, σ1² = 0.0665520101, σ2² = 0.0345079204, ρ12σ1σ2 = 0.137408751781 x 0.2579767627 x 0.1857630759 = 0.0065849787 (the annual covariance), rf = 4.361%.
-Excess returns:
-  E(r1) − rf = 25.37063772% − 4.361% = 21.00963772%
-  E(r2) − rf = 14.06866395% − 4.361% = 9.70766395%
-Numerator:
-  [E(r1) − rf]σ2² = 0.2100963772 x 0.0345079204 = 0.00724999
-  [E(r2) − rf]ρ12σ1σ2 = 0.0970766395 x 0.0065849787 = 0.00063925
-  Numerator = 0.00724999 − 0.00063925 = 0.00661074
-Denominator:
-  [E(r1) − rf]σ2² = 0.00724999 (as in the numerator)
-  [E(r2) − rf]σ1² = 0.0970766395 x 0.0665520101 = 0.00646065
-  [E(r1) − rf + E(r2) − rf]ρ12σ1σ2 = (0.2100963772 + 0.0970766395) x 0.0065849787 = 0.3071730167 x 0.0065849787 = 0.00202273
-  Denominator = 0.00724999 + 0.00646065 − 0.00202273 = 0.01168791
-w1 (MAR) = 0.00661074 / 0.01168791 = 0.565605 = 56.56%
-w2 (SO) = 1 − 0.565605 = 0.434395 = 43.44%
+Weights of the optimal risky portfolio (ORP), stock 1 = MAR, stock 2 = SO
+w1 = {[E(r1) − rf] x σ2² − [E(r2) − rf] x ρ12σ1σ2} / {[E(r1) − rf] x σ2² + [E(r2) − rf] x σ1² − [E(r1) − rf + E(r2) − rf]ρ12σ1σ2},   w2 = 1 − w1
+Inputs from part a: E(r1) = 25.37063772%, E(r2) = 14.06866395%, σ1² = 0.0665520101, σ2² = 0.0345079204, ρ12σ1σ2 = 0.137408751781 x 0.2579767627 x 0.1857630759 = 0.0065849787; rf = 4.361%.
+E(r1) − rf = 25.37063772% − 4.361% = 21.00963772%;   E(r2) − rf = 14.06866395% − 4.361% = 9.70766395%
+w1 = [0.2100963772 x 0.0345079204 − 0.0970766395 x 0.0065849787] / [0.2100963772 x 0.0345079204 + 0.0970766395 x 0.0665520101 − (0.2100963772 + 0.0970766395) x 0.0065849787]
+   = (0.00724999 − 0.00063925) / (0.00724999 + 0.00646065 − 0.00202273)
+   = 0.00661074 / 0.01168791 = 0.565605 = 56.56%
+w2 = 1 − 0.565605 = 0.434395 = 43.44%
 
 Comment:
-Both weights are positive, so the ORP is a long-only portfolio: no short selling is needed. It puts 56.56% in MAR, the stock with the higher reward per unit of risk (Sharpe ratio 0.8144 against 0.5226 for SO), but it still holds 43.44% in SO. Because the correlation is low (ρ12 = 0.1374), adding SO lowers risk by proportionally more than it lowers the excess return, which raises the Sharpe ratio of the mix.
+Both weights are positive, so the ORP needs no short selling. It tilts towards MAR, which earns more excess return per unit of risk (Sharpe ratio 0.8144 against 0.5226 for SO), but keeps 43.44% in SO: with a low correlation (ρ12 = 0.1374), SO reduces portfolio risk proportionally more than it reduces excess return.
 
-Step 3 - Calculation of the expected return and standard deviation of this optimal risky portfolio (ORP)
-Using the weights above (to 8 decimal places, w1 = 0.56560525 and w2 = 0.43439475):
+Calculation of the expected return and standard deviation of this optimal risky portfolio (ORP)
+Using the weights above (w1 = 0.56560525, w2 = 0.43439475):
 E(rORP) = w1 x E(r1) + w2 x E(r2) = 0.56560525 x 25.37063772% + 0.43439475 x 14.06866395% = 14.349766% + 6.111354% = 20.4611%
 σ²ORP = w1²σ1² + w2²σ2² + 2w1w2ρ12σ1σ2 = 0.56560525² x 0.0665520101 + 0.43439475² x 0.0345079204 + 2 x 0.56560525 x 0.43439475 x 0.0065849787
       = 0.02129061 + 0.00651160 + 0.00323581 = 0.03103802
 σORP = √0.03103802 = 17.6176%
-Sharpe ratio of the ORP = [E(rORP) − rf] / σORP = (20.4611% − 4.361%) / 17.6176% = 16.1001% / 17.6176% = 0.9139
-For comparison, Sharpe ratio of MAR alone = 21.0096% / 25.7977% = 0.8144; SO alone = 9.7077% / 18.5763% = 0.5226.
+Sharpe ratio = [E(rORP) − rf] / σORP = (20.4611% − 4.361%) / 17.6176% = 0.9139
 
 Comment:
-The ORP is expected to earn 20.46% a year with a standard deviation of 17.62%. Its Sharpe ratio of 0.9139 is the highest of any MAR/SO combination: higher than MAR alone (0.8144) and SO alone (0.5226), and higher than every row of the 5% table (the best row, 55% MAR, gives 0.9136). On the investment opportunity set it lies on the upper, efficient part of the curve, between the 55% and 60% MAR points; it is the point at which a straight line drawn from the risk-free rate just touches the curve (the Capital Market Line of part f).
-Graph: the ORP is marked and labelled on the investment opportunity set at σ = 17.62%, E = 20.46% (figure_part_c_d_orp_mvp.png).
-Appendix, sensitivity to rf: rf 3.000%: w1 = 54.26%; rf 4.255%: w1 = 56.36%; rf 4.361%: w1 = 56.56%; rf 5.000%: w1 = 57.81%. The ORP moves only slightly towards MAR as rf rises.
+The ORP is expected to earn 20.46% a year at 17.62% risk. Its Sharpe ratio of 0.9139 is the highest attainable from the two stocks and above that of MAR (0.8144) or SO (0.5226) alone. It lies on the upper part of the opportunity set, between the 55% and 60% MAR points, where a line drawn from rf is tangent to the curve; it is marked and labelled on the graph (Figure X).
 
-PART D - WORKING
+PART D - WORKING (report text)
 ======================================================================
-Weights of the minimum-variance portfolio (MVP)
-w1 = [σ2² − ρ12σ1σ2] / [σ1² + σ2² − 2ρ12σ1σ2]
-w2 = 1 − w1
-Inputs (part a): σ1² = 0.0665520101, σ2² = 0.0345079204, ρ12σ1σ2 = 0.0065849787.
-Numerator = σ2² − ρ12σ1σ2 = 0.0345079204 − 0.0065849787 = 0.02792294
-Denominator = σ1² + σ2² − 2ρ12σ1σ2 = 0.0665520101 + 0.0345079204 − 2 x 0.0065849787 = 0.08788997
-w1 (MAR) = 0.02792294 / 0.08788997 = 0.317703 = 31.77%
-w2 (SO) = 1 − 0.317703 = 0.682297 = 68.23%
+Weights of the minimum-variance portfolio (MVP), stock 1 = MAR, stock 2 = SO
+w1 = (σ2² − ρ12σ1σ2) / (σ1² + σ2² − 2ρ12σ1σ2),   w2 = 1 − w1
+w1 = (0.0345079204 − 0.0065849787) / (0.0665520101 + 0.0345079204 − 2 x 0.0065849787)
+   = 0.02792294 / 0.08788997 = 0.317703 = 31.77%
+w2 = 1 − 0.317703 = 0.682297 = 68.23%
 
 Comment:
-The MVP puts 68.23% in SO, the less volatile stock (σ 18.58% against 25.80% for MAR), and 31.77% in MAR. It does not hold SO alone: with a correlation of only 0.1374, adding some MAR lowers total risk below that of either stock. The formula uses only the variances and the covariance, not expected returns or the risk-free rate. The result agrees with the investment opportunity set table in part b, where the lowest standard deviation of the 5% rows is at 30% MAR (16.02%). The MVP holds less MAR than the ORP (31.77% against 56.56%), because it seeks the lowest risk rather than the best return per unit of risk.
-For the graph (calculated in full in part e): E(rMVP) = 17.66%, σMVP = 16.01%; the MVP is marked on the same graph as the ORP.
+The MVP holds about two-thirds in SO, the less volatile stock (σ 18.58% against 25.80% for MAR), but not 100%: with ρ12 = 0.1374, adding some MAR lowers risk below that of SO alone. The formula uses only the variances and the covariance, not expected returns or rf. The result is consistent with part b, where the lowest-risk 5% row is 30% MAR (σ 16.02%).
+
+APPENDIX FOR PARTS C AND D (optional, supporting checks)
+======================================================================
+Reference list entry (Harvard): U.S. Department of the Treasury, Bureau of the Fiscal Service (2026) Treasury auction results: 13-week bill, CUSIP 912797WK9, auctioned 7 December 2026. Available at: https://www.treasurydirect.gov/instit/annceresult/press/preanre/2026/R_20261207_1.pdf (Accessed: 9 December 2026).
+In-text citation: (U.S. Department of the Treasury, Bureau of the Fiscal Service, 2026).
+Both published rates follow from the auction price P:
+  investment rate = (100 − P) / P x 365 / days = (100 − 98.924431) / 98.924431 x 365 / 91 = 4.361%
+  discount rate = (100 − P) / 100 x 360 / days = (100 − 98.924431) / 100 x 360 / 91 = 4.255%
+Stand-alone Sharpe ratios: MAR = 21.0096% / 25.7977% = 0.8144;  SO = 9.7077% / 18.5763% = 0.5226.
+Grid check (part b table): highest Sharpe ratio of the 5% rows is at 55% MAR (0.9136), next to the ORP (56.56%); lowest σ is at 30% MAR, next to the MVP (31.77%).
+Sensitivity of the ORP weight to rf: rf 3.000%: w1 = 54.26%; rf 4.255%: w1 = 56.36%; rf 4.361%: w1 = 56.56%; rf 5.000%: w1 = 57.81%.
+For the graph (calculated in full in part e): E(rMVP) = 17.66%, σMVP = 16.01%.
+Word count of the report text above (parts c and d, including the numbers): 626.

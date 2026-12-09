@@ -802,8 +802,9 @@ def sheet_part_cd(wb, title: str, inputs: dict, linked: bool) -> dict:
 
     # ---------------------------------------------------------------- part c step 2: ORP weights
     head(30, "Part c, step 2: weights of the optimal risky portfolio (ORP)")
-    _set(ws, "B31", "w1 = {[E(r1) − rf]σ2² − [E(r2) − rf]ρ12σ1σ2} / {[E(r1) − rf]σ2² + [E(r2) − rf]σ1² − "
-                    "[E(r1) − rf + E(r2) − rf]ρ12σ1σ2};   w2 = 1 − w1", F_BOLD, border=False)
+    _set(ws, "B31", "Formula (study guide), stock 1 = MAR, stock 2 = SO:   w1 = {[E(r1) − rf] x σ2² − [E(r2) − rf] x "
+                    "ρ12σ1σ2} / {[E(r1) − rf] x σ2² + [E(r2) − rf] x σ1² − [E(r1) − rf + E(r2) − rf]ρ12σ1σ2},   "
+                    "w2 = 1 − w1", F_BOLD, border=False)
     x1 = line(32, "x1", "E(r1) − rf: MAR excess return", f"={E1}-{rf}", "0.00000000%",
               tx("= ", (E1, "0.00000000%"), " − ", (rf, "0.000%"), " = ", ("C32", "0.00000000%")))
     x2 = line(33, "x2", "E(r2) − rf: SO excess return", f"={E2}-{rf}", "0.00000000%",
@@ -860,7 +861,8 @@ def sheet_part_cd(wb, title: str, inputs: dict, linked: bool) -> dict:
 
     # ---------------------------------------------------------------- part d: MVP weights
     head(58, "Part d: weights of the minimum-variance portfolio (MVP)")
-    _set(ws, "B59", "w1 = [σ2² − ρ12σ1σ2] / [σ1² + σ2² − 2ρ12σ1σ2];   w2 = 1 − w1", F_BOLD, border=False)
+    _set(ws, "B59", "Formula (study guide), stock 1 = MAR, stock 2 = SO:   w1 = (σ2² − ρ12σ1σ2) / (σ1² + σ2² − "
+                    "2ρ12σ1σ2),   w2 = 1 − w1", F_BOLD, border=False)
     mn = line(60, "mvp_num", "Numerator = σ2² − ρ12σ1σ2", f"={v2}-{cov}", P8,
               tx("= ", (v2, P10), " − ", (cov, P10), " = ", ("C60", P8)), F_BOLD)
     md = line(61, "mvp_den", "Denominator = σ1² + σ2² − 2ρ12σ1σ2", f"={v1}+{v2}-2*{cov}", P8,
@@ -924,6 +926,7 @@ def sheet_part_cd(wb, title: str, inputs: dict, linked: bool) -> dict:
                            f'&IF(E{r}=MIN({rng("E")}),"lowest σ in grid (MVP is near)","")'), F_NOTE)
         ref[f"tab_E_{i}"], ref[f"tab_sd_{i}"], ref[f"tab_sh_{i}"] = f"D{r}", f"E{r}", f"F{r}"
     rO, rM = T1 + 2, T1 + 3                 # rows 101, 102: the two portfolios, for the chart
+    full = {"ORP": "Optimal risky portfolio (ORP)", "MVP": "Minimum-variance portfolio (MVP)"}
     for r, name, ww1, ww2, ee, ss in ((rO, "ORP", w1, w2, E, sd), (rM, "MVP", m1, m2, mE, msd)):
         _set(ws, f"A{r}", name, F_BOLD, align=CENTER, fill=FILL_KEY)
         _set(ws, f"B{r}", f"={ww1}", F_BOLD, "0.00%", FILL_KEY, CENTER)
@@ -931,7 +934,7 @@ def sheet_part_cd(wb, title: str, inputs: dict, linked: bool) -> dict:
         _set(ws, f"D{r}", f"={ee}", F_BOLD, FMT_ANN, FILL_KEY)
         _set(ws, f"E{r}", f"={ss}", F_BOLD, FMT_ANN, FILL_KEY)
         _set(ws, f"F{r}", f"=(D{r}-$C$27)/E{r}", F_BOLD, "0.0000", FILL_KEY)
-        _set(ws, f"G{r}", f'="{name}: "&TEXT(B{r},"0.00%")&" MAR / "&TEXT(C{r},"0.00%")&" SO"', F_NOTE)
+        _set(ws, f"G{r}", f'="{full[name]}: "&TEXT(B{r},"0.00%")&" MAR / "&TEXT(C{r},"0.00%")&" SO"', F_NOTE)
     ref["tab_mvp_sharpe"] = f"F{rM}"
 
     r = rM + 2                              # grid vs formula
@@ -1453,11 +1456,12 @@ def figure_part_cd(py: dict, cd: dict, path: Path):
     note(s2, E2, f"100% SO\n({s2:.2%}, {E2:.2%})", SO_C, 16, -6)
     point(cd["orp_sd"], cd["orp_E"], ORP_C, "*", 230, "Optimal risky portfolio (ORP)")
     note(cd["orp_sd"], cd["orp_E"],
-         f"ORP: {cd['orp_w1']:.2%} MAR / {cd['orp_w2']:.2%} SO\n({cd['orp_sd']:.2%}, {cd['orp_E']:.2%}), "
-         f"Sharpe ratio {cd['orp_sharpe']:.4f}", ORP_C, 0, 0, weight="bold", at=(0.152, 0.236))
+         f"Optimal risky portfolio (ORP)\n{cd['orp_w1']:.2%} MAR / {cd['orp_w2']:.2%} SO\n"
+         f"({cd['orp_sd']:.2%}, {cd['orp_E']:.2%})", ORP_C, 0, 0, weight="bold", at=(0.152, 0.236))
     point(cd["mvp_sd"], cd["mvp_E"], MVP_C, "^", 90, "Minimum-variance portfolio (MVP)")
     note(cd["mvp_sd"], cd["mvp_E"],
-         f"MVP: {cd['mvp_w1']:.2%} MAR / {cd['mvp_w2']:.2%} SO\n({cd['mvp_sd']:.2%}, {cd['mvp_E']:.2%})",
+         f"Minimum-variance portfolio (MVP)\n{cd['mvp_w1']:.2%} MAR / {cd['mvp_w2']:.2%} SO\n"
+         f"({cd['mvp_sd']:.2%}, {cd['mvp_E']:.2%})",
          MVP_C, 26, -4, weight="bold")
 
     ax.set_title("Investment Opportunity Set: MAR and SO, with the ORP and MVP", fontsize=11.5, fontweight="bold")
@@ -1540,101 +1544,85 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
     m2 = same(1 - Dm(m1), 6, f(cd["mvp_w2"], 6), "mvp w2")
     pc = lambda x: f"{x:.2%}"
 
-    L = ["", "PART C - WORKING", "=" * 70]
-    L.append("Step 1 - Risk-free rate")
-    L.append("Both MAR (Nasdaq) and SO (NYSE) are listed in the United States, so the risk-free rate is proxied by the "
-             "yield on the latest 13-week (3-month) US Treasury bill. A T-bill is a short-term obligation of the US "
-             "government, so it has negligible default risk, and its short maturity means its price hardly moves "
-             "when interest rates change.")
-    L.append(f"Security: {b['security']}")
-    L.append(f"Auction date: {b['auction']:%-d %B %Y} (the latest 13-week auction before the analysis date, "
-             f"{downloaded_long})")
-    L.append(f"Issue date: {b['issue']:%-d %B %Y};  maturity date: {b['maturity']:%-d %B %Y} ({days} days)")
-    L.append(f"Auction price: ${P} per $100 face value;  high (discount) rate {disc}%;  investment rate {inv}%")
-    L.append(f"rf = {rfp}%, the investment rate (bond-equivalent yield). It is an annual yield on the amount actually "
-             f"paid for the bill, on a 365-day year, so it is comparable with the annualised expected returns from "
-             f"part a. The discount rate ({disc}%) is calculated on the face value and a 360-day year, so it "
-             f"understates the return earned.")
-    L.append("Check, both published rates follow from the price:")
-    L.append(f"  investment rate = (100 − P) / P x 365 / days = (100 − {P}) / {P} x 365 / {days} = {inv}%")
-    L.append(f"  discount rate = (100 − P) / 100 x 360 / days = (100 − {P}) / 100 x 360 / {days} = {disc}%")
-    L.append(f"Reference (Harvard): U.S. Department of the Treasury, Bureau of the Fiscal Service (2026) Treasury "
-             f"auction results: 13-week bill, CUSIP 912797WK9, auction date 7 December 2026. Available at: "
-             f"{b['url']} (Accessed: {downloaded_long}).")
+    ORP_F = ("w1 = {[E(r1) − rf] x σ2² − [E(r2) − rf] x ρ12σ1σ2} / {[E(r1) − rf] x σ2² + [E(r2) − rf] x σ1² − "
+             "[E(r1) − rf + E(r2) − rf]ρ12σ1σ2},   w2 = 1 − w1")
+    MVP_F = "w1 = (σ2² − ρ12σ1σ2) / (σ1² + σ2² − 2ρ12σ1σ2),   w2 = 1 − w1"
+    cite = "U.S. Department of the Treasury, Bureau of the Fiscal Service, 2026"
+
+    # ---------------------------------------------------------------- report text (counts towards the word limit)
+    L = ["", "PART C - WORKING (report text)", "=" * 70]
+    L.append("Risk-free rate")
+    L.append(f"Both stocks are listed in the United States, so the risk-free rate is proxied by the yield on the latest "
+             f"13-week US Treasury bill, a short-term government security with negligible default risk ({cite}). "
+             f"The bill (CUSIP 912797WK9) was auctioned on {b['auction']:%-d %B %Y}, issued on {b['issue']:%-d %B %Y} "
+             f"and matures on {b['maturity']:%-d %B %Y} ({days} days). Its investment rate of {rfp}% is used as rf: "
+             f"unlike the {disc}% discount rate, it is an annual yield on the price paid (${P} per $100), on a "
+             f"365-day basis, so it is comparable with the annualised returns in part a.")
     L.append("")
-    L.append("Step 2 - Weights of the optimal risky portfolio (ORP)")
-    L.append("w1 = {[E(r1) − rf]σ2² − [E(r2) − rf]ρ12σ1σ2} / {[E(r1) − rf]σ2² + [E(r2) − rf]σ1² − "
-             "[E(r1) − rf + E(r2) − rf]ρ12σ1σ2}")
-    L.append("w2 = 1 − w1")
-    L.append(f"Inputs (part a): E(r1) = {e1p}%, E(r2) = {e2p}%, σ1² = {v1}, σ2² = {v2}, "
-             f"ρ12σ1σ2 = {rho_s} x {s1_s} x {s2_s} = {cov} (the annual covariance), rf = {rfp}%.")
-    L.append("Excess returns:")
-    L.append(f"  E(r1) − rf = {e1p}% − {rfp}% = {x1p}%")
-    L.append(f"  E(r2) − rf = {e2p}% − {rfp}% = {x2p}%")
-    L.append("Numerator:")
-    L.append(f"  [E(r1) − rf]σ2² = {x1} x {v2} = {t1}")
-    L.append(f"  [E(r2) − rf]ρ12σ1σ2 = {x2} x {cov} = {t2}")
-    L.append(f"  Numerator = {t1} − {t2} = {num}")
-    L.append("Denominator:")
-    L.append(f"  [E(r1) − rf]σ2² = {t1} (as in the numerator)")
-    L.append(f"  [E(r2) − rf]σ1² = {x2} x {v1} = {t3}")
-    L.append(f"  [E(r1) − rf + E(r2) − rf]ρ12σ1σ2 = ({x1} + {x2}) x {cov} = {xs} x {cov} = {t4}")
-    L.append(f"  Denominator = {t1} + {t3} − {t4} = {den}")
-    L.append(f"w1 (MAR) = {num} / {den} = {w1} = {pc(cd['orp_w1'])}")
-    L.append(f"w2 (SO) = 1 − {w1} = {w2} = {pc(cd['orp_w2'])}")
+    L.append("Weights of the optimal risky portfolio (ORP), stock 1 = MAR, stock 2 = SO")
+    L.append(ORP_F)
+    L.append(f"Inputs from part a: E(r1) = {e1p}%, E(r2) = {e2p}%, σ1² = {v1}, σ2² = {v2}, "
+             f"ρ12σ1σ2 = {rho_s} x {s1_s} x {s2_s} = {cov}; rf = {rfp}%.")
+    L.append(f"E(r1) − rf = {e1p}% − {rfp}% = {x1p}%;   E(r2) − rf = {e2p}% − {rfp}% = {x2p}%")
+    L.append(f"w1 = [{x1} x {v2} − {x2} x {cov}] / [{x1} x {v2} + {x2} x {v1} − ({x1} + {x2}) x {cov}]")
+    L.append(f"   = ({t1} − {t2}) / ({t1} + {t3} − {t4})")
+    L.append(f"   = {num} / {den} = {w1} = {pc(cd['orp_w1'])}")
+    L.append(f"w2 = 1 − {w1} = {w2} = {pc(cd['orp_w2'])}")
     L.append("")
     L.append("Comment:")
-    L.append(f"Both weights are positive, so the ORP is a long-only portfolio: no short selling is needed. It puts "
-             f"{pc(cd['orp_w1'])} in MAR, the stock with the higher reward per unit of risk (Sharpe ratio {sh1} "
-             f"against {sh2} for SO), but it still holds {pc(cd['orp_w2'])} in SO. Because the correlation is low "
-             f"(ρ12 = {rho:.4f}), adding SO lowers risk by proportionally more than it lowers the excess return, which "
-             f"raises the Sharpe ratio of the mix.")
+    L.append(f"Both weights are positive, so the ORP needs no short selling. It tilts towards MAR, which earns more "
+             f"excess return per unit of risk (Sharpe ratio {sh1} against {sh2} for SO), but keeps "
+             f"{pc(cd['orp_w2'])} in SO: with a low correlation (ρ12 = {rho:.4f}), SO reduces portfolio risk "
+             f"proportionally more than it reduces excess return.")
     L.append("")
-    L.append("Step 3 - Calculation of the expected return and standard deviation of this optimal risky portfolio (ORP)")
-    L.append(f"Using the weights above (to 8 decimal places, w1 = {W1} and w2 = {W2}):")
+    L.append("Calculation of the expected return and standard deviation of this optimal risky portfolio (ORP)")
+    L.append(f"Using the weights above (w1 = {W1}, w2 = {W2}):")
     L.append(f"E(rORP) = w1 x E(r1) + w2 x E(r2) = {W1} x {e1p}% + {W2} x {e2p}% = {p1}% + {p2}% = {Ep}%")
     L.append(f"σ²ORP = w1²σ1² + w2²σ2² + 2w1w2ρ12σ1σ2 = {W1}² x {v1} + {W2}² x {v2} + 2 x {W1} x {W2} x {cov}")
     L.append(f"      = {a} + {bb} + {c} = {var}")
     L.append(f"σORP = √{var} = {sdp}%")
-    L.append(f"Sharpe ratio of the ORP = [E(rORP) − rf] / σORP = ({Ep}% − {rfp}%) / {sdp}% = {exc}% / {sdp}% = {sh}")
-    L.append(f"For comparison, Sharpe ratio of MAR alone = {x1s}% / {sd1p}% = {sh1}; SO alone = {x2s}% / {sd2p}% = {sh2}.")
+    L.append(f"Sharpe ratio = [E(rORP) − rf] / σORP = ({Ep}% − {rfp}%) / {sdp}% = {sh}")
     L.append("")
     L.append("Comment:")
-    L.append(f"The ORP is expected to earn {pc(cd['orp_E'])} a year with a standard deviation of {pc(cd['orp_sd'])}. "
-             f"Its Sharpe ratio of {sh} is the highest of any MAR/SO combination: higher than MAR alone ({sh1}) and "
-             f"SO alone ({sh2}), and higher than every row of the 5% table (the best row, {cd['grid_max_sharpe_w1']:.0%} "
-             f"MAR, gives {cd['grid_max_sharpe']:.4f}). On the investment opportunity set it lies on the upper, "
-             f"efficient part of the curve, between the 55% and 60% MAR points; it is the point at which a straight "
-             f"line drawn from the risk-free rate just touches the curve (the Capital Market Line of part f).")
-    L.append(f"Graph: the ORP is marked and labelled on the investment opportunity set at σ = {pc(cd['orp_sd'])}, "
-             f"E = {pc(cd['orp_E'])} (figure_part_c_d_orp_mvp.png).")
-    sens = "; ".join(f"rf {cd[f'sens_rf_{i}']:.3%}: w1 = {cd[f'sens_w1_{i}']:.2%}" for i in range(len(RF_SENS)))
-    L.append(f"Appendix, sensitivity to rf: {sens}. The ORP moves only slightly towards MAR as rf rises.")
+    L.append(f"The ORP is expected to earn {pc(cd['orp_E'])} a year at {pc(cd['orp_sd'])} risk. Its Sharpe ratio of "
+             f"{sh} is the highest attainable from the two stocks and above that of MAR ({sh1}) or SO ({sh2}) alone. "
+             f"It lies on the upper part of the opportunity set, between the 55% and 60% MAR points, where a line "
+             f"drawn from rf is tangent to the curve; it is marked and labelled on the graph (Figure X).")
 
     L.append("")
-    L.append("PART D - WORKING")
+    L.append("PART D - WORKING (report text)")
     L.append("=" * 70)
-    L.append("Weights of the minimum-variance portfolio (MVP)")
-    L.append("w1 = [σ2² − ρ12σ1σ2] / [σ1² + σ2² − 2ρ12σ1σ2]")
-    L.append("w2 = 1 − w1")
-    L.append(f"Inputs (part a): σ1² = {v1}, σ2² = {v2}, ρ12σ1σ2 = {cov}.")
-    L.append(f"Numerator = σ2² − ρ12σ1σ2 = {v2} − {cov} = {mn}")
-    L.append(f"Denominator = σ1² + σ2² − 2ρ12σ1σ2 = {v1} + {v2} − 2 x {cov} = {md}")
-    L.append(f"w1 (MAR) = {mn} / {md} = {m1} = {pc(cd['mvp_w1'])}")
-    L.append(f"w2 (SO) = 1 − {m1} = {m2} = {pc(cd['mvp_w2'])}")
+    L.append("Weights of the minimum-variance portfolio (MVP), stock 1 = MAR, stock 2 = SO")
+    L.append(MVP_F)
+    L.append(f"w1 = ({v2} − {cov}) / ({v1} + {v2} − 2 x {cov})")
+    L.append(f"   = {mn} / {md} = {m1} = {pc(cd['mvp_w1'])}")
+    L.append(f"w2 = 1 − {m1} = {m2} = {pc(cd['mvp_w2'])}")
     L.append("")
     L.append("Comment:")
-    L.append(f"The MVP puts {pc(cd['mvp_w2'])} in SO, the less volatile stock (σ {pc(s2)} against {pc(s1)} for MAR), "
-             f"and {pc(cd['mvp_w1'])} in MAR. It does not hold SO alone: with a correlation of only {rho:.4f}, adding "
-             f"some MAR lowers total risk below that of either stock. The formula uses only the variances and the "
-             f"covariance, not expected returns or the risk-free rate. The result agrees with the investment "
-             f"opportunity set table in part b, where the lowest standard deviation of the 5% rows is at "
-             f"{cd['grid_min_sd_w1']:.0%} MAR ({pc(cd['grid_min_sd'])}). The MVP holds less MAR than the ORP "
-             f"({pc(cd['mvp_w1'])} against {pc(cd['orp_w1'])}), because it seeks the lowest risk rather than the best "
-             f"return per unit of risk.")
-    L.append(f"For the graph (calculated in full in part e): E(rMVP) = {pc(cd['mvp_E'])}, σMVP = {pc(cd['mvp_sd'])}; "
-             f"the MVP is marked on the same graph as the ORP.")
-    return "\n".join(L) + "\n"
+    L.append(f"The MVP holds about two-thirds in SO, the less volatile stock (σ {pc(s2)} against {pc(s1)} for MAR), but not "
+             f"100%: with ρ12 = {rho:.4f}, adding some MAR lowers risk below that of SO alone. The formula uses only "
+             f"the variances and the covariance, not expected returns or rf. The result is consistent with part b, "
+             f"where the lowest-risk 5% row is {cd['grid_min_sd_w1']:.0%} MAR (σ {pc(cd['grid_min_sd'])}).")
+    n_words = len(re.findall(r"\S+", "\n".join(L)))
+
+    # ---------------------------------------------------------------- appendix / supporting checks
+    A = ["", "APPENDIX FOR PARTS C AND D (optional, supporting checks)", "=" * 70]
+    A.append(f"Reference list entry (Harvard): U.S. Department of the Treasury, Bureau of the Fiscal Service (2026) "
+             f"Treasury auction results: 13-week bill, CUSIP 912797WK9, auctioned 7 December 2026. Available at: "
+             f"{b['url']} (Accessed: {downloaded_long}).")
+    A.append(f"In-text citation: ({cite}).")
+    A.append("Both published rates follow from the auction price P:")
+    A.append(f"  investment rate = (100 − P) / P x 365 / days = (100 − {P}) / {P} x 365 / {days} = {inv}%")
+    A.append(f"  discount rate = (100 − P) / 100 x 360 / days = (100 − {P}) / 100 x 360 / {days} = {disc}%")
+    A.append(f"Stand-alone Sharpe ratios: MAR = {x1s}% / {sd1p}% = {sh1};  SO = {x2s}% / {sd2p}% = {sh2}.")
+    A.append(f"Grid check (part b table): highest Sharpe ratio of the 5% rows is at {cd['grid_max_sharpe_w1']:.0%} MAR "
+             f"({cd['grid_max_sharpe']:.4f}), next to the ORP ({pc(cd['orp_w1'])}); lowest σ is at "
+             f"{cd['grid_min_sd_w1']:.0%} MAR, next to the MVP ({pc(cd['mvp_w1'])}).")
+    sens = "; ".join(f"rf {cd[f'sens_rf_{i}']:.3%}: w1 = {cd[f'sens_w1_{i}']:.2%}" for i in range(len(RF_SENS)))
+    A.append(f"Sensitivity of the ORP weight to rf: {sens}.")
+    A.append(f"For the graph (calculated in full in part e): E(rMVP) = {pc(cd['mvp_E'])}, σMVP = {pc(cd['mvp_sd'])}.")
+    A.append(f"Word count of the report text above (parts c and d, including the numbers): {n_words}.")
+    return "\n".join(L + A) + "\n"
 
 
 # ================================================================ main
