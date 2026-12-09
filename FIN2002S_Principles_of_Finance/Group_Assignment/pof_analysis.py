@@ -442,7 +442,9 @@ def sheet_sources(wb, downloaded_long: str):
         ("", False),
         ("Note on the adjusted close", True),
         ("Yahoo's 'Adj Close' adjusts past prices for dividends (as if reinvested on the ex-dividend date) and for "
-         "splits, so P(t)/P(t-1) - 1 is the total monthly return. The plain 'Close' column is not used. Neither "
+         "splits, so P(t)/P(t-1) - 1 is the total monthly return. The plain 'Close' column is not used. The prices "
+         f"were retrieved on {downloaded_long} from Yahoo Finance's chart service, which serves the same Adj Close "
+         "series as the Historical Data page; the raw responses are kept with the workbook (data/raw). Neither "
          "company split its shares in the period. Yahoo rescales all adjusted prices after each new dividend, so a "
          "later download shows slightly different price levels but identical returns.", False),
         ("", False),
@@ -533,12 +535,14 @@ def compare_excel_python(py: dict) -> tuple[list, float, dict]:
     return rows, worst, flags
 
 
+BRIEF_TOLERANCE = 1e-4   # brief section 7: "tolerance ±0.0001 on decimals"
+
+
 def compare_expected(py: dict) -> list:
     out = []
     for key, (ref, dp) in EXPECTED_A.items():
-        tol = 0.5 * 10 ** (-dp) + 1e-12
         diff = py[key] - ref
-        out.append((key, py[key], ref, diff, "OK" if abs(diff) <= tol else "DIFFERENT"))
+        out.append((key, py[key], ref, diff, "OK" if abs(diff) <= BRIEF_TOLERANCE else "DIFFERENT"))
     return out
 
 
@@ -592,7 +596,7 @@ def working_lines_part_a(py: dict, mar: pd.DataFrame, so: pd.DataFrame, download
     L.append("")
     L.append(f"Step 8 - Covariance = Σ[(r1 - r̄1)(r2 - r̄2)] / {n}   (Excel COVARIANCE.P)")
     L.append(f"Monthly: {py['sumprod']:.8f} / {n} = {py['cov_m']:.8f}")
-    L.append(f"Annualised: {py['cov_m']:.8f} x 12 = {py['cov_a']:.8f}")
+    L.append(f"Annualised: {py['cov_m']:.10f} x 12 = {py['cov_a']:.8f}")
     L.append("")
     L.append("Step 9 - Correlation ρ12 = Cov(r1, r2) / (σ1 x σ2)   (Excel CORREL)")
     L.append(f"ρ12 = {py['cov_a']:.8f} / ({py['ann_sd1']:.6f} x {py['ann_sd2']:.6f}) = {py['rho']:.4f}")
@@ -666,7 +670,10 @@ def main():
     text = working_lines_part_a(py, mar, so, downloaded_long)
     (out / "working_lines.txt").write_text(text, encoding="utf-8")
 
-    summary = ["# Results summary vs brief section 7", "", "## Part a", "",
+    summary = ["# Results summary vs brief section 7", "",
+               f"Data: Yahoo Finance monthly Adj Close (chart API, the series shown on the Historical Data page), "
+               f"downloaded {downloaded_long}; raw responses kept in data/raw/. Tolerance per brief: ±0.0001.", "",
+               "## Part a", "",
                "| Item | Computed | Brief | Difference | Status |", "|---|---|---|---|---|"]
     for key, val, ref, diff, status in exp:
         summary.append(f"| {key} | {val:.8f} | {ref:.8f} | {diff:+.2e} | {status} |")

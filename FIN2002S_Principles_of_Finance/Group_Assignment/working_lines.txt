@@ -1,0 +1,55 @@
+PART A - WORKING
+======================================================================
+Data: 61 monthly adjusted closing prices per stock, November 2021 to November 2026 (Yahoo Finance, Frequency = Monthly, Adj Close; accessed 9 December 2026), giving 60 monthly returns from December 2021 to November 2026.
+
+Step 1 - Monthly adjusted closing prices
+MAR: Nov 2021 = $141.222763; Dec 2021 = $158.143509; Nov 2026 = $420.950012.
+SO:  Nov 2021 = $51.015556; Dec 2021 = $57.261002; Nov 2026 = $94.400002.
+(Full table of 61 prices per stock in the Appendix.)
+
+Step 2 - Monthly returns: r(t) = P(t) / P(t-1) - 1
+Worked example, December 2021:
+MAR: r = 158.143509 / 141.222763 - 1 = 11.9816%
+SO:  r = 57.261002 / 51.015556 - 1 = 12.2422%
+The same calculation gives 60 monthly returns for each stock.
+
+Step 3 - Average monthly return = Σr / 60
+MAR: 1.268517 / 60 = 2.1142%
+SO:  0.703551 / 60 = 1.1726%
+
+Step 4 - Monthly variance σ² = Σ(r - r̄)² / 60   (population formula, Excel VAR.P)
+MAR: 0.33276757 / 60 = 0.00554613
+SO:  0.17260180 / 60 = 0.00287670
+
+Step 5 - Monthly standard deviation σ = √σ²   (Excel STDEV.P)
+MAR: √0.00554613 = 7.4472%
+SO:  √0.00287670 = 5.3635%
+
+Step 6 - Annualised mean return = monthly mean x 12
+MAR: 2.1142% x 12 = 25.37%
+SO:  1.1726% x 12 = 14.07%
+
+Step 7 - Annualised standard deviation = monthly SD x √12 (√12 = 3.4641)
+MAR: 7.4472% x 3.4641 = 25.80%
+SO:  5.3635% x 3.4641 = 18.58%
+(Annualised variances, used later: MAR 0.066554; SO 0.034520.)
+
+Step 8 - Covariance = Σ[(r1 - r̄1)(r2 - r̄2)] / 60   (Excel COVARIANCE.P)
+Monthly: 0.03296528 / 60 = 0.00054942
+Annualised: 0.0005494213 x 12 = 0.00659306
+
+Step 9 - Correlation ρ12 = Cov(r1, r2) / (σ1 x σ2)   (Excel CORREL)
+ρ12 = 0.00659306 / (0.257980 x 0.185797) = 0.1376
+(Using monthly figures gives the same value: 0.00054942 / (0.074472 x 0.053635) = 0.1376; correlation does not change when annualised.)
+
+Summary table for the report
+                                     MAR (Stock 1)    SO (Stock 2)
+Average monthly return                     2.1142%         1.1726%
+Monthly variance                        0.00554613      0.00287670
+Monthly standard deviation                 7.4472%         5.3635%
+Annualised mean return                      25.37%          14.07%
+Annualised standard deviation               25.80%          18.58%
+Covariance (monthly / annual)           0.00054942      0.00659306
+Correlation ρ12                             0.1376
+
+Extra fact for part g: both stocks fell in the same month 8 times out of 60.
