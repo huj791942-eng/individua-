@@ -50,6 +50,8 @@ END = pd.Period("2026-11", "M")
 N_PRICES = 61
 N_RETURNS = 60
 MONTHS_PER_YEAR = 12
+W_STEP = 0.05          # part b: weight step for MAR
+N_GRID = 31            # part b: w1 = 0%, 5%, ..., 150%
 
 # Validation prices from the brief (adjusted closes retrieved 9 Dec 2026).
 VALIDATION_PRICES = {
@@ -68,6 +70,14 @@ EXPECTED_A = {
     "cov_m": (0.00054942, 8), "cov_a": (0.00659301, 8),
     "rho": (0.13755, 5),
     "both_fell": (8, 0),
+}
+
+# Expected Part b results from the brief, section 7 (annual figures shown to 2 dp in %).
+EXPECTED_B = {
+    "E_50": (0.1972, 4), "sd_50": (0.1690, 4),
+    "E_150": (0.3102, 4), "sd_150": (0.3853, 4),
+    "min_w1": (0.30, 2), "min_sd": (0.1602, 4),
+    "sd_50_rho1": (0.2219, 4),
 }
 
 # ---------------------------------------------------------------- styles
@@ -212,7 +222,31 @@ def compute_part_a(p1: np.ndarray, p2: np.ndarray) -> dict:
            "sd1": s1.std(ddof=0), "sd2": s2.std(ddof=0), "cov_m": np.cov(r1, r2, ddof=0)[0, 1],
            "rho": s1.corr(s2)}
     out["_lib_max_diff"] = max(abs(out[k_] - v) for k_, v in lib.items())
+    out["_r1"], out["_r2"] = r1, r2
     return out
+
+
+def compute_part_b(py: dict) -> dict:
+    """Investment opportunity set, computed two ways: the two-asset formula and the matrix form w'Σw."""
+    E1, E2, s1, s2, rho = py["ann_mean1"], py["ann_mean2"], py["ann_sd1"], py["ann_sd2"], py["rho"]
+    sigma = np.cov(np.vstack([py["_r1"], py["_r2"]]), ddof=0) * MONTHS_PER_YEAR   # annual covariance matrix
+    mu = np.array([E1, E2])
+    grid, worst_matrix = [], 0.0
+    for i in range(N_GRID):
+        w1 = round(i * W_STEP, 10)
+        w2 = 1 - w1
+        a, b, c = w1 ** 2 * s1 ** 2, w2 ** 2 * s2 ** 2, 2 * w1 * w2 * rho * s1 * s2
+        var = a + b + c
+        w = np.array([w1, w2])
+        worst_matrix = max(worst_matrix, abs(math.sqrt(w @ sigma @ w) - math.sqrt(var)), abs(w @ mu - (w1 * E1 + w2 * E2)))
+        grid.append({"n": i + 1, "w1": w1, "w2": w2, "E": w1 * E1 + w2 * E2, "a": a, "b": b, "c": c,
+                     "var": var, "sd": math.sqrt(var)})
+    k_min = min(range(N_GRID), key=lambda k: grid[k]["sd"])
+    by_w = {round(g["w1"], 2): g for g in grid}
+    return {"grid": grid, "k_min": k_min, "matrix_max_diff": worst_matrix,
+            "E_50": by_w[0.5]["E"], "sd_50": by_w[0.5]["sd"], "E_150": by_w[1.5]["E"], "sd_150": by_w[1.5]["sd"],
+            "min_w1": grid[k_min]["w1"], "min_sd": grid[k_min]["sd"], "min_E": grid[k_min]["E"],
+            "sd_50_rho1": 0.5 * s1 + 0.5 * s2}
 
 
 # ================================================================ 3. workbook
@@ -426,6 +460,139 @@ def sheet_part_a(wb):
     return ws
 
 
+PA = "'Part a'"
+PB_FIRST = 14
+PB_LAST = PB_FIRST + N_GRID - 1             # rows 14..44
+PB_ROW_100 = PB_FIRST + 20                  # w1 = 100% MAR
+PB_ROW_50 = PB_FIRST + 10                   # w1 = 50% (worked example)
+
+
+def sheet_part_b(wb):
+    ws = wb.create_sheet("Part b IOS")
+    ws["A1"] = "Part b: investment opportunity set of MAR and SO (w1 = 0% to 150% in 5% steps)"
+    ws["A1"].font = F_TITLE
+    ws["A2"] = ("Purpose: show every combination of expected return and risk available from splitting the fund between "
+                "MAR (w1) and SO (w2 = 1 - w1). w1 above 100% means short-selling SO and investing the proceeds in MAR.")
+    ws["A2"].font = F_NOTE
+
+    _set(ws, "B3", "Inputs, annualised (from Part a)", F_BOLD, fill=FILL_HEAD)
+    _set(ws, "C3", "Value", F_BOLD, fill=FILL_HEAD, align=CENTER)
+    inputs = [
+        (4, "E(r1): MAR expected return", f"={PA}!C15", FMT_ANN, F_LINK),
+        (5, "E(r2): SO expected return", f"={PA}!D15", FMT_ANN, F_LINK),
+        (6, "σ1: MAR standard deviation", f"={PA}!C16", FMT_ANN, F_LINK),
+        (7, "σ2: SO standard deviation", f"={PA}!D16", FMT_ANN, F_LINK),
+        (8, "ρ12: correlation", f"={PA}!C20", FMT_RHO, F_LINK),
+        (9, "Cov12 = ρ12 x σ1 x σ2", "=C8*C6*C7", FMT_VAR, F_BASE),
+        (10, "Weight step", W_STEP, "0%", F_INPUT),
+    ]
+    for r, label, val, fmt, font in inputs:
+        _set(ws, f"B{r}", label)
+        _set(ws, f"C{r}", val, font, fmt, FILL_INPUT if r == 10 else None)
+    _set(ws, "E4", "E(rp) = w1 x E(r1) + w2 x E(r2)", F_BOLD, border=False)
+    _set(ws, "E5", "σp = [w1² σ1² + w2² σ2² + 2 w1 w2 ρ12 σ1 σ2]^0.5", F_BOLD, border=False)
+    _set(ws, "E6", "w2 = 1 - w1", F_BOLD, border=False)
+    _set(ws, "E8", "Check: ρ12 x σ1 x σ2 equals the annual covariance in Part a?", F_NOTE, border=False)
+    _set(ws, "I8", f'=IF(ABS(C9-{PA}!C19)<1E-12,"Match","CHECK")', F_BOLD, align=CENTER)
+
+    heads = ["Portfolio", "w1 (MAR)", "w2 (SO) = 1 - w1", "E(rp)", "w1² σ1²", "w2² σ2²",
+             "2 w1 w2 ρ12 σ1 σ2", "σp² (sum of the three terms)", "σp = √σp²", "Note"]
+    for j, h in enumerate(heads, start=1):
+        _set(ws, f"{get_column_letter(j)}13", h, F_BOLD, fill=FILL_HEAD, align=CENTER)
+    for i in range(N_GRID):
+        r = PB_FIRST + i
+        key = r in (PB_ROW_50,)
+        fill = FILL_KEY if key else None
+        _set(ws, f"A{r}", i + 1, fmt=FMT_INT, align=CENTER, fill=fill)
+        _set(ws, f"B{r}", f"=ROUND((A{r}-1)*$C$10,10)", fmt="0%", fill=fill)
+        _set(ws, f"C{r}", f"=1-B{r}", fmt="0%", fill=fill)
+        _set(ws, f"D{r}", f"=B{r}*$C$4+C{r}*$C$5", F_BOLD, FMT_ANN, fill)
+        _set(ws, f"E{r}", f"=B{r}^2*$C$6^2", fmt=FMT_PRICE, fill=fill)
+        _set(ws, f"F{r}", f"=C{r}^2*$C$7^2", fmt=FMT_PRICE, fill=fill)
+        _set(ws, f"G{r}", f"=2*B{r}*C{r}*$C$8*$C$6*$C$7", fmt=FMT_PRICE, fill=fill)
+        _set(ws, f"H{r}", f"=E{r}+F{r}+G{r}", fmt=FMT_PRICE, fill=fill)
+        _set(ws, f"I{r}", f"=SQRT(H{r})", F_BOLD, FMT_ANN, fill)
+        _set(ws, f"J{r}", (f'=IF(B{r}=0,"100% SO",IF(B{r}=1,"100% MAR",IF(C{r}<0,"short-sells SO","")))'
+                           f'&IF(I{r}=MIN($I${PB_FIRST}:$I${PB_LAST}),"  <- lowest σ in grid","")'
+                           f'&IF(B{r}=0.5,"  (worked example)","")'), F_NOTE, fill=fill)
+
+    g = lambda c: f"${c}${PB_FIRST}:${c}${PB_LAST}"
+    _set(ws, f"B{PB_LAST + 2}", "Lowest σp in the grid", F_BOLD)
+    _set(ws, f"C{PB_LAST + 2}", f"=MIN({g('I')})", F_BOLD, FMT_ANN, FILL_KEY)
+    _set(ws, f"D{PB_LAST + 2}", "at w1 =", align=Alignment(horizontal="right"))
+    _set(ws, f"E{PB_LAST + 2}", f"=INDEX({g('B')},MATCH(C{PB_LAST + 2},{g('I')},0))", F_BOLD, "0%", FILL_KEY)
+    _set(ws, f"F{PB_LAST + 2}", "E(rp) there =", align=Alignment(horizontal="right"))
+    _set(ws, f"G{PB_LAST + 2}", f"=INDEX({g('D')},MATCH(C{PB_LAST + 2},{g('I')},0))", F_BOLD, FMT_ANN, FILL_KEY)
+    ws[f"H{PB_LAST + 2}"] = "(the exact minimum-variance weight is found by formula in part d)"
+    ws[f"H{PB_LAST + 2}"].font = F_NOTE
+
+    r50 = PB_ROW_50
+    ex_r = PB_LAST + 4
+    ws[f"A{ex_r}"] = "Worked example: 50% MAR / 50% SO"
+    ws[f"A{ex_r}"].font = F_BOLD
+    ws[f"A{ex_r + 1}"] = (f'="E(rp) = "&TEXT(B{r50},"0.00")&" x "&TEXT($C$4,"0.00%")&" + "&TEXT(C{r50},"0.00")'
+                          f'&" x "&TEXT($C$5,"0.00%")&" = "&TEXT(D{r50},"0.00%")')
+    # covariance term written as 2 w1 w2 Cov12 (Cov12 = ρ12 σ1 σ2, cell C9) and 8 dp, so the line re-adds by hand
+    ws[f"A{ex_r + 2}"] = (f'="σp² = "&TEXT(B{r50},"0.00")&"² x "&TEXT($C$6^2,"0.0000000000")&" + "&TEXT(C{r50},"0.00")'
+                          f'&"² x "&TEXT($C$7^2,"0.0000000000")&" + 2 x "&TEXT(B{r50},"0.00")&" x "&TEXT(C{r50},"0.00")'
+                          f'&" x "&TEXT($C$9,"0.0000000000")&" = "&TEXT(E{r50},"0.00000000")&" + "'
+                          f'&TEXT(F{r50},"0.00000000")&" + "&TEXT(G{r50},"0.00000000")&" = "&TEXT(H{r50},"0.00000000")')
+    ws[f"A{ex_r + 3}"] = f'="σp = √"&TEXT(H{r50},"0.00000000")&" = "&TEXT(I{r50},"0.00%")'
+    for k in range(1, 4):
+        ws[f"A{ex_r + k}"].font = F_BASE
+
+    # ------------------------------------------------------------------ chart
+    from openpyxl.chart import Reference, ScatterChart, Series
+    from openpyxl.chart.marker import Marker
+
+    ch = ScatterChart()
+    ch.title = "Investment Opportunity Set"
+    ch.style = 13
+    ch.x_axis.title = "Standard Deviation"
+    ch.y_axis.title = "Expected Return"
+    ch.x_axis.number_format = "0%"
+    ch.y_axis.number_format = "0%"
+    ch.x_axis.scaling.min, ch.x_axis.scaling.max, ch.x_axis.majorUnit = 0.10, 0.40, 0.05
+    ch.y_axis.scaling.min, ch.y_axis.scaling.max, ch.y_axis.majorUnit = 0.10, 0.35, 0.05
+    ch.x_axis.delete = False
+    ch.y_axis.delete = False
+    ch.roundedCorners = False
+    ch.legend.position = "b"
+    ch.legend.overlay = False
+    ch.height, ch.width = 11, 18
+
+    def add(name, r1, r2, color, dash=None, marker="circle", size=4, line=True):
+        s = Series(Reference(ws, min_col=4, min_row=r1, max_row=r2),
+                   Reference(ws, min_col=9, min_row=r1, max_row=r2), title=name)
+        s.marker = Marker(symbol=marker, size=size)
+        s.marker.graphicalProperties.solidFill = color
+        s.marker.graphicalProperties.line.solidFill = color
+        if line:
+            s.graphicalProperties.line.solidFill = color
+            s.graphicalProperties.line.width = 22000
+            if dash:
+                s.graphicalProperties.line.dashStyle = dash
+        else:
+            s.graphicalProperties.line.noFill = True
+        s.smooth = False
+        ch.series.append(s)
+
+    add("Long-only portfolios (0% to 100% MAR)", PB_FIRST, PB_ROW_100, "257DE0")
+    add("Short-selling SO (100% to 150% MAR)", PB_ROW_100, PB_LAST, "257DE0", dash="dash")
+    add("SO (100% SO)", PB_FIRST, PB_FIRST, "00B894", marker="diamond", size=9, line=False)
+    add("MAR (100% MAR)", PB_ROW_100, PB_ROW_100, "F47230", marker="diamond", size=9, line=False)
+    ch.title.overlay = False
+    ch.x_axis.title.overlay = False
+    ch.y_axis.title.overlay = False
+    ws.add_chart(ch, "L3")
+
+    for col, w in zip("ABCDEFGHIJ", [10, 32, 16, 11, 12, 12, 17, 17, 11, 30]):
+        ws.column_dimensions[col].width = w
+    ws.row_dimensions[13].height = 30
+    ws.freeze_panes = "A14"
+    return ws
+
+
 def sheet_sources(wb, downloaded_long: str):
     ws = wb.create_sheet("Sources")
     ws["A1"] = "Sources, assumptions and notes"
@@ -479,6 +646,7 @@ def build_workbook(mar, so, downloaded_long):
     wb.remove(wb.active)
     sheet_prices(wb, mar, so, downloaded_long)
     sheet_part_a(wb)
+    sheet_part_b(wb)
     sheet_sources(wb, downloaded_long)
     for ws in wb.worksheets:              # print each sheet landscape, one page wide
         ws.page_setup.orientation = "landscape"
@@ -535,12 +703,31 @@ def compare_excel_python(py: dict) -> tuple[list, float, dict]:
     return rows, worst, flags
 
 
+def compare_part_b(pb: dict) -> tuple[float, int, dict]:
+    ws = load_workbook(WORKBOOK, data_only=True)["Part b IOS"]
+    worst, n = 0.0, 0
+    for k, g in enumerate(pb["grid"]):
+        r = PB_FIRST + k
+        for col, key in (("B", "w1"), ("C", "w2"), ("D", "E"), ("E", "a"), ("F", "b"), ("G", "c"),
+                         ("H", "var"), ("I", "sd")):
+            worst = max(worst, abs(float(ws[f"{col}{r}"].value) - g[key]))
+            n += 1
+    for ref, val in ((f"C{PB_LAST + 2}", pb["min_sd"]), (f"E{PB_LAST + 2}", pb["min_w1"]),
+                     (f"G{PB_LAST + 2}", pb["min_E"])):
+        worst = max(worst, abs(float(ws[ref].value) - val))
+        n += 1
+    flags = {"cov_check": ws["I8"].value, "min_note_row": next(
+        (PB_FIRST + k for k in range(N_GRID) if "lowest" in str(ws[f"J{PB_FIRST + k}"].value)), None),
+        "worked_example": [ws[f"A{PB_LAST + 4 + i}"].value for i in range(1, 4)]}
+    return worst, n, flags
+
+
 BRIEF_TOLERANCE = 1e-4   # brief section 7: "tolerance ±0.0001 on decimals"
 
 
-def compare_expected(py: dict) -> list:
+def compare_expected(py: dict, expected: dict = EXPECTED_A) -> list:
     out = []
-    for key, (ref, dp) in EXPECTED_A.items():
+    for key, (ref, dp) in expected.items():
         diff = py[key] - ref
         out.append((key, py[key], ref, diff, "OK" if abs(diff) <= BRIEF_TOLERANCE else "DIFFERENT"))
     return out
@@ -620,6 +807,142 @@ def working_lines_part_a(py: dict, mar: pd.DataFrame, so: pd.DataFrame, download
     return "\n".join(L) + "\n"
 
 
+def figure_part_b(py: dict, pb: dict, path: Path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import PercentFormatter
+
+    INK, INK2, GRID_C = "#191919", "#666666", "#e6e6e6"
+    BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
+    g = pb["grid"]
+    x = np.array([p["sd"] for p in g])
+    y = np.array([p["E"] for p in g])
+    k100 = 20
+
+    # smooth curve between the 5% grid points, for drawing only (same formula, finer weights)
+    def curve(w_lo, w_hi):
+        w = np.linspace(w_lo, w_hi, 200)
+        s1, s2, rho = py["ann_sd1"], py["ann_sd2"], py["rho"]
+        sd = np.sqrt(w ** 2 * s1 ** 2 + (1 - w) ** 2 * s2 ** 2 + 2 * w * (1 - w) * rho * s1 * s2)
+        return sd, w * py["ann_mean1"] + (1 - w) * py["ann_mean2"]
+
+    plt.rcParams.update({"font.size": 9, "axes.edgecolor": INK2, "axes.labelcolor": INK, "xtick.color": INK2,
+                         "ytick.color": INK2, "text.color": INK})
+    fig, ax = plt.subplots(figsize=(7.2, 4.8), dpi=300)
+    ax.grid(True, color=GRID_C, linewidth=0.6)
+    ax.set_axisbelow(True)
+    sx, sy = curve(0, 1)
+    ax.plot(sx, sy, color=BLUE, lw=2, label="Long-only portfolios (0% to 100% MAR)")
+    sx, sy = curve(1, 1.5)
+    ax.plot(sx, sy, color=BLUE, lw=2, ls=(0, (5, 3)), label="Short-selling SO (above 100% MAR)")
+    ax.scatter(x, y, s=10, color=BLUE, zorder=3, edgecolors="white", linewidths=0.5,
+               label="Grid portfolios, 5% steps in w1")
+    ax.scatter([x[0]], [y[0]], s=70, marker="D", color=AQUA, zorder=4, edgecolors="white", linewidths=1.2)
+    ax.scatter([x[k100]], [y[k100]], s=70, marker="D", color=ORANGE, zorder=4, edgecolors="white", linewidths=1.2)
+
+    def note(k, text, dx, dy, ha="left"):
+        ax.annotate(text, (x[k], y[k]), xytext=(dx, dy), textcoords="offset points", ha=ha, va="center",
+                    fontsize=8, color=INK, arrowprops=dict(arrowstyle="-", color=INK2, lw=0.6))
+    note(0, f"100% SO\nσ {x[0]:.2%}, E {y[0]:.2%}", 14, -14)
+    note(k100, f"100% MAR\nσ {x[k100]:.2%}, E {y[k100]:.2%}", 16, -10)
+    note(10, f"50% MAR / 50% SO\nσ {x[10]:.2%}, E {y[10]:.2%}", 22, 4)
+    note(pb["k_min"], f"Lowest σ in grid: {pb['min_w1']:.0%} MAR\nσ {pb['min_sd']:.2%}, E {pb['min_E']:.2%}", 26, -16)
+    note(30, f"150% MAR / -50% SO\nσ {x[30]:.2%}, E {y[30]:.2%}", -12, 6, ha="right")
+
+    ax.set_title("Investment Opportunity Set: MAR and SO", fontsize=11, fontweight="bold", loc="left", color=INK)
+    ax.set_xlabel("Standard Deviation (annualised)")
+    ax.set_ylabel("Expected Return (annualised)")
+    ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    ax.set_xlim(0.10, 0.42)
+    ax.set_ylim(0.10, 0.34)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.legend(loc="upper left", frameon=False, fontsize=8)
+    fig.text(0.01, 0.01, "Source: Yahoo Finance monthly adjusted closes, Nov 2021 to Nov 2026 (60 returns); "
+                         "w1 = weight in MAR, w2 = 1 - w1.", fontsize=7, color=INK2)
+    fig.tight_layout(rect=(0, 0.03, 1, 1))
+    fig.savefig(path, dpi=300)
+    plt.close(fig)
+
+
+def working_lines_part_b(py: dict, pb: dict) -> str:
+    E1, E2, s1, s2, rho = py["ann_mean1"], py["ann_mean2"], py["ann_sd1"], py["ann_sd2"], py["rho"]
+    g50 = pb["grid"][10]
+    g150 = pb["grid"][30]
+    L = ["", "PART B - WORKING", "=" * 70]
+    L.append("Purpose: the investment opportunity set (IOS) shows every combination of expected return and risk "
+             "that can be obtained by dividing the fund between MAR (weight w1) and SO (weight w2 = 1 - w1). "
+             "w1 runs from 0% to 150% in 5% steps; w1 above 100% means short-selling SO and putting the "
+             "proceeds into MAR.")
+    L.append("")
+    L.append("Inputs (annualised, from part a):")
+    L.append(f"E(r1) = {pct(E1, 2)}, σ1 = {pct(s1, 2)} (MAR);  E(r2) = {pct(E2, 2)}, σ2 = {pct(s2, 2)} (SO);  "
+             f"ρ12 = {rho:.4f}")
+    L.append("")
+    L.append("Formulas:")
+    L.append("E(rp) = w1 x E(r1) + w2 x E(r2)")
+    L.append("σp = [w1² σ1² + w2² σ2² + 2 w1 w2 ρ12 σ1 σ2]^0.5")
+    L.append("")
+    L.append(f"The covariance term uses ρ12 σ1 σ2 = Cov12 = {py['cov_a']:.10f} (the annual covariance from part a). "
+             f"Variances: σ1² = {py['ann_var1']:.10f}, σ2² = {py['ann_var2']:.10f}.")
+    L.append("")
+
+    def example(title, g):
+        """Write one worked example; every printed figure must re-add from the printed inputs."""
+        w1, w2 = g["w1"], g["w2"]
+        f8 = lambda v: f"{v:.8f}"
+        f10 = lambda v: f"{v:.10f}"          # inputs to 10 dp so the 8-dp results re-add exactly
+        v1, v2, cov = (float(f10(py["ann_var1"])), float(f10(py["ann_var2"])), float(f10(py["cov_a"])))
+        a, b, c, var = f8(g["a"]), f8(g["b"]), f8(g["c"]), f8(g["var"])
+        e1, e2 = round(E1 * 100, 4), round(E2 * 100, 4)
+        checks = [(f8(w1 * w1 * v1), a), (f8(w2 * w2 * v2), b), (f8(2 * w1 * w2 * cov), c),
+                  (f8(float(a) + float(b) + float(c)), var), (pct(math.sqrt(float(var)), 2), pct(g["sd"], 2)),
+                  (f"{w1 * e1 + w2 * e2:.2f}%", pct(g["E"], 2))]
+        for shown, expect in checks:
+            assert shown == expect, f"worked example {title}: hand check gives {shown}, printed {expect}"
+        sw2 = f"({w2:.2f})" if w2 < 0 else f"{w2:.2f}"
+        L.append(title)
+        L.append(f"E(rp) = {w1:.2f} x {e1:.4f}% + {sw2} x {e2:.4f}% = {pct(g['E'], 2)}")
+        L.append(f"σp² = {w1:.2f}² x {f10(v1)} + {sw2}² x {f10(v2)} + 2 x {w1:.2f} x {sw2} x {f10(cov)}")
+        cs = f"({c})" if g["c"] < 0 else c
+        L.append(f"    = {a} + {b} + {cs} = {var}")
+        L.append(f"σp = √{var} = {pct(g['sd'], 2)}")
+        L.append("")
+
+    example("Worked example 1: w1 = 50% MAR, w2 = 50% SO", g50)
+    example("Worked example 2 (short-selling): w1 = 150% MAR, w2 = 1 - 1.50 = -50% SO", g150)
+    L.append("Table: investment opportunity set")
+    L.append(f"{'w1 (MAR)':>9s}{'w2 (SO)':>9s}{'E(rp)':>9s}{'σp':>9s}")
+    for p in pb["grid"]:
+        flag = ""
+        if p["n"] == 1:
+            flag = "  100% SO"
+        elif round(p["w1"], 2) == 1:
+            flag = "  100% MAR"
+        if p["n"] - 1 == pb["k_min"]:
+            flag += "  lowest σ in grid"
+        L.append(f"{p['w1']:>9.0%}{p['w2']:>9.0%}{pct(p['E'], 2):>9s}{pct(p['sd'], 2):>9s}{flag}")
+    L.append("")
+    L.append("Comment on the set:")
+    L.append(f"- Expected return rises in a straight line with w1, from {pct(E2, 2)} (100% SO) to {pct(E1, 2)} (100% MAR) "
+             f"and {pct(g150['E'], 2)} at 150% MAR.")
+    L.append(f"- Risk does not: because ρ12 = {rho:.4f} is well below +1, the curve bends to the left. The lowest σ in "
+             f"the grid is {pct(pb['min_sd'], 2)} at {pb['min_w1']:.0%} MAR, below the {pct(s2, 2)} of SO on its own, "
+             f"while earning {pct(pb['min_E'], 2)} rather than {pct(E2, 2)}.")
+    L.append(f"- 50/50 portfolio: σ = {pct(g50['sd'], 2)}, against {pct(pb['sd_50_rho1'], 2)} if the stocks were "
+             f"perfectly correlated (0.5 x {pct(s1, 2)} + 0.5 x {pct(s2, 2)}); the "
+             f"{(pb['sd_50_rho1'] - g50['sd']) * 100:.2f} percentage-point difference is the diversification benefit "
+             f"(used again in part g).")
+    L.append(f"- Above 100% MAR (short-selling SO) risk grows faster than return: at 150% MAR, E = {pct(g150['E'], 2)} "
+             f"but σ = {pct(g150['sd'], 2)}.")
+    L.append("- Portfolios below the lowest-risk point (more SO than about 30%) are inefficient: another mix offers a "
+             "higher return for the same risk. The exact minimum-variance and optimal risky portfolios are found "
+             "by formula in parts c to e.")
+    return "\n".join(L) + "\n"
+
+
 # ================================================================ main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -667,7 +990,19 @@ def main():
     for key, val, ref, diff, status in exp:
         print(f"  {key:10s} computed={val:.8f} brief={ref:.8f} diff={diff:+.2e} {status}")
 
-    text = working_lines_part_a(py, mar, so, downloaded_long)
+    pb = compute_part_b(py)
+    worst_b, n_b, flags_b = compare_part_b(pb)
+    print("\nPART B: EXCEL vs PYTHON")
+    print(f"  {n_b} cells compared, largest difference {worst_b:.2e} ({'PASS' if worst_b < 1e-10 else 'FAIL'}); "
+          f"formula vs matrix w'Σw route: {pb['matrix_max_diff']:.2e}")
+    print(f"  flags: {flags_b}")
+    exp_b = compare_expected(pb, EXPECTED_B)
+    print("PART B vs BRIEF SECTION 7")
+    for key, val, ref, diff, status in exp_b:
+        print(f"  {key:10s} computed={val:.6f} brief={ref:.6f} diff={diff:+.2e} {status}")
+    figure_part_b(py, pb, out / "figure_part_b_ios.png")
+
+    text = working_lines_part_a(py, mar, so, downloaded_long) + working_lines_part_b(py, pb)
     (out / "working_lines.txt").write_text(text, encoding="utf-8")
 
     summary = ["# Results summary vs brief section 7", "",
@@ -680,9 +1015,15 @@ def main():
     summary += ["", f"Largest Excel-vs-Python difference across {len(rows)} cells: {worst:.2e} "
                     f"({'pass' if worst < 1e-10 else 'FAIL'}, limit 1e-10).",
                 f"Recalculation: {rc.get('total_formulas')} formulas, {rc.get('total_errors')} errors.",
-                f"Workbook checks: {flags['data_check']}; by-hand = Excel functions: {flags['hand_all_match']}.", ""]
+                f"Workbook checks: {flags['data_check']}; by-hand = Excel functions: {flags['hand_all_match']}.", "",
+                "## Part b", "",
+                "| Item | Computed | Brief | Difference | Status |", "|---|---|---|---|---|"]
+    for key, val, ref, diff, status in exp_b:
+        summary.append(f"| {key} | {val:.6f} | {ref:.6f} | {diff:+.2e} | {status} |")
+    summary += ["", f"Excel vs Python, {n_b} cells of the 31-row table: largest difference {worst_b:.2e}. "
+                    f"Two-asset formula vs matrix form w'Σw: {pb['matrix_max_diff']:.2e}.", ""]
     (out / "results_summary.md").write_text("\n".join(summary), encoding="utf-8")
-    print(f"\nWrote {WORKBOOK.name}, working_lines.txt, results_summary.md")
+    print(f"\nWrote {WORKBOOK.name}, working_lines.txt, results_summary.md, figure_part_b_ios.png")
 
 
 if __name__ == "__main__":

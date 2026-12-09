@@ -53,3 +53,69 @@ Covariance (monthly / annual)           0.00054942      0.00659306
 Correlation ρ12                             0.1376
 
 Extra fact for part g: both stocks fell in the same month 8 times out of 60.
+
+PART B - WORKING
+======================================================================
+Purpose: the investment opportunity set (IOS) shows every combination of expected return and risk that can be obtained by dividing the fund between MAR (weight w1) and SO (weight w2 = 1 - w1). w1 runs from 0% to 150% in 5% steps; w1 above 100% means short-selling SO and putting the proceeds into MAR.
+
+Inputs (annualised, from part a):
+E(r1) = 25.37%, σ1 = 25.80% (MAR);  E(r2) = 14.07%, σ2 = 18.58% (SO);  ρ12 = 0.1376
+
+Formulas:
+E(rp) = w1 x E(r1) + w2 x E(r2)
+σp = [w1² σ1² + w2² σ2² + 2 w1 w2 ρ12 σ1 σ2]^0.5
+
+The covariance term uses ρ12 σ1 σ2 = Cov12 = 0.0065930557 (the annual covariance from part a). Variances: σ1² = 0.0665535132, σ2² = 0.0345203600.
+
+Worked example 1: w1 = 50% MAR, w2 = 50% SO
+E(rp) = 0.50 x 25.3703% + 0.50 x 14.0710% = 19.72%
+σp² = 0.50² x 0.0665535132 + 0.50² x 0.0345203600 + 2 x 0.50 x 0.50 x 0.0065930557
+    = 0.01663838 + 0.00863009 + 0.00329653 = 0.02856500
+σp = √0.02856500 = 16.90%
+
+Worked example 2 (short-selling): w1 = 150% MAR, w2 = 1 - 1.50 = -50% SO
+E(rp) = 1.50 x 25.3703% + (-0.50) x 14.0710% = 31.02%
+σp² = 1.50² x 0.0665535132 + (-0.50)² x 0.0345203600 + 2 x 1.50 x (-0.50) x 0.0065930557
+    = 0.14974540 + 0.00863009 + (-0.00988958) = 0.14848591
+σp = √0.14848591 = 38.53%
+
+Table: investment opportunity set
+ w1 (MAR)  w2 (SO)    E(rp)       σp
+       0%     100%   14.07%   18.58%  100% SO
+       5%      95%   14.64%   17.87%
+      10%      90%   15.20%   17.27%
+      15%      85%   15.77%   16.77%
+      20%      80%   16.33%   16.39%
+      25%      75%   16.90%   16.14%
+      30%      70%   17.46%   16.02%  lowest σ in grid
+      35%      65%   18.03%   16.04%
+      40%      60%   18.59%   16.20%
+      45%      55%   19.16%   16.49%
+      50%      50%   19.72%   16.90%
+      55%      45%   20.29%   17.43%
+      60%      40%   20.85%   18.07%
+      65%      35%   21.42%   18.80%
+      70%      30%   21.98%   19.62%
+      75%      25%   22.55%   20.51%
+      80%      20%   23.11%   21.47%
+      85%      15%   23.68%   22.48%
+      90%      10%   24.24%   23.55%
+      95%       5%   24.81%   24.65%
+     100%       0%   25.37%   25.80%  100% MAR
+     105%      -5%   25.94%   26.98%
+     110%     -10%   26.50%   28.18%
+     115%     -15%   27.07%   29.41%
+     120%     -20%   27.63%   30.67%
+     125%     -25%   28.20%   31.94%
+     130%     -30%   28.76%   33.23%
+     135%     -35%   29.33%   34.54%
+     140%     -40%   29.89%   35.86%
+     145%     -45%   30.46%   37.19%
+     150%     -50%   31.02%   38.53%
+
+Comment on the set:
+- Expected return rises in a straight line with w1, from 14.07% (100% SO) to 25.37% (100% MAR) and 31.02% at 150% MAR.
+- Risk does not: because ρ12 = 0.1376 is well below +1, the curve bends to the left. The lowest σ in the grid is 16.02% at 30% MAR, below the 18.58% of SO on its own, while earning 17.46% rather than 14.07%.
+- 50/50 portfolio: σ = 16.90%, against 22.19% if the stocks were perfectly correlated (0.5 x 25.80% + 0.5 x 18.58%); the 5.29 percentage-point difference is the diversification benefit (used again in part g).
+- Above 100% MAR (short-selling SO) risk grows faster than return: at 150% MAR, E = 31.02% but σ = 38.53%.
+- Portfolios below the lowest-risk point (more SO than about 30%) are inefficient: another mix offers a higher return for the same risk. The exact minimum-variance and optimal risky portfolios are found by formula in parts c to e.

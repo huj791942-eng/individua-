@@ -24,5 +24,19 @@ Data: Yahoo Finance monthly Adj Close (chart API, the series shown on the Histor
 | both_fell | 8.00000000 | 8.00000000 | +0.00e+00 | OK |
 
 Largest Excel-vs-Python difference across 36 cells: 4.26e-13 (pass, limit 1e-10).
-Recalculation: 551 formulas, 0 errors.
+Recalculation: 843 formulas, 0 errors.
 Workbook checks: OK: 61 prices and 60 returns per stock; by-hand = Excel functions: YES.
+
+## Part b
+
+| Item | Computed | Brief | Difference | Status |
+|---|---|---|---|---|
+| E_50 | 0.197207 | 0.197200 | +6.80e-06 | OK |
+| sd_50 | 0.169012 | 0.169000 | +1.18e-05 | OK |
+| E_150 | 0.310200 | 0.310200 | -1.02e-07 | OK |
+| sd_150 | 0.385339 | 0.385300 | +3.87e-05 | OK |
+| min_w1 | 0.300000 | 0.300000 | +0.00e+00 | OK |
+| min_sd | 0.160231 | 0.160200 | +3.07e-05 | OK |
+| sd_50_rho1 | 0.221888 | 0.221900 | -1.19e-05 | OK |
+
+Excel vs Python, 251 cells of the 31-row table: largest difference 8.88e-16. Two-asset formula vs matrix form w'Σw: 5.55e-17.
