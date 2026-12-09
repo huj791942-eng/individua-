@@ -1,7 +1,7 @@
 PART C - WORKING (report text)
 ======================================================================
 Risk-free rate
-Both stocks are listed in the United States, so the risk-free rate is proxied by the yield on the latest 13-week US Treasury bill, a short-term government security with negligible default risk (U.S. Department of the Treasury, Bureau of the Fiscal Service, 2026). The bill (CUSIP 912797WK9) was auctioned on 7 December 2026, issued on 10 December 2026 and matures on 11 March 2027 (91 days). Its investment rate of 4.361% is used as rf: unlike the 4.255% discount rate, it is an annual yield on the price paid ($98.924431 per $100), on a 365-day basis, so it is comparable with the annualised returns in part a.
+Both stocks are listed in the United States, so the risk-free rate is proxied by the yield on the latest 13-week US Treasury bill, a short-term government security with negligible default risk (U.S. Department of the Treasury, Bureau of the Fiscal Service, 2026). The bill (CUSIP 912797WK9) was auctioned on 7 December 2026, issued on 10 December 2026 and matures on 11 March 2027 (91 days). Its investment rate of 4.361% (the equivalent coupon-issue yield) is used as rf: unlike the 4.255% high rate, which is a discount on face value, it is an annual yield on the price paid ($98.924431 per $100), on a 365-day basis, so it is comparable with the annualised returns in part a.
 
 Weights of the optimal risky portfolio (ORP), stock 1 = MAR, stock 2 = SO
 w1 = {[E(r1) − rf] x σ2² − [E(r2) − rf] x ρ12σ1σ2} / {[E(r1) − rf] x σ2² + [E(r2) − rf] x σ1² − [E(r1) − rf + E(r2) − rf]ρ12σ1σ2},   w2 = 1 − w1
@@ -48,4 +48,4 @@ Stand-alone Sharpe ratios: MAR = 21.0096% / 25.7977% = 0.8144;  SO = 9.7077% / 1
 Grid check (part b table): highest Sharpe ratio of the 5% rows is at 55% MAR (0.9136), next to the ORP (56.56%); lowest σ is at 30% MAR, next to the MVP (31.77%).
 Sensitivity of the ORP weight to rf: rf 3.000%: w1 = 54.26%; rf 4.255%: w1 = 56.36%; rf 4.361%: w1 = 56.56%; rf 5.000%: w1 = 57.81%.
 For the graph (calculated in full in part e): E(rMVP) = 17.66%, σMVP = 16.01%.
-Word count of the report text above (parts c and d, including the numbers): 626.
+Word count of the report text above (parts c and d, including the numbers): 637.

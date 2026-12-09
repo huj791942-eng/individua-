@@ -781,8 +781,9 @@ def sheet_part_cd(wb, title: str, inputs: dict, linked: bool) -> dict:
     days = line(20, "days", "Days to maturity = maturity date − issue date", "=C19-C18", FMT_INT,
                 tx("= ", ("C19", "d mmm yyyy"), " − ", ("C18", "d mmm yyyy"), " = ", ("C20", "0"), " days"))
     price = line(21, "price", "Auction price (P) per $100 face value", b["price"], "0.000000", None, F_INPUT)
-    line(22, None, "High rate (discount basis), as published", b["discount_rate"], "0.000%", None, F_INPUT)
-    line(23, None, "Investment rate (bond-equivalent yield), as published", b["investment_rate"], "0.000%",
+    line(22, None, "High rate (a discount rate on face value), as published", b["discount_rate"], "0.000%", None,
+         F_INPUT)
+    line(23, None, "Investment rate (equivalent coupon-issue yield), as published", b["investment_rate"], "0.000%",
          "<- used as rf: an annual yield on the price paid (365-day year), comparable with annual returns",
          F_INPUT, FILL_INPUT)
     line(24, "disc_from_price", "Check: discount rate = (100 − P) / 100 x 360 / days",
@@ -1041,7 +1042,7 @@ def sheet_sources(wb, downloaded_long: str):
          False),
         ("5. Portfolio weights are rebalanced monthly; weights above 100% in MAR mean short-selling SO "
          "(parts b to f).", False),
-        ("6. Risk-free rate (parts c and f): 13-week T-bill investment rate 4.361% (bond-equivalent yield), kept in "
+        ("6. Risk-free rate (parts c and f): 13-week T-bill investment rate 4.361% (equivalent coupon-issue yield), kept in "
          "one input cell.", False),
         ("", False),
         ("Colour code", True),
@@ -1555,9 +1556,10 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
     L.append(f"Both stocks are listed in the United States, so the risk-free rate is proxied by the yield on the latest "
              f"13-week US Treasury bill, a short-term government security with negligible default risk ({cite}). "
              f"The bill (CUSIP 912797WK9) was auctioned on {b['auction']:%-d %B %Y}, issued on {b['issue']:%-d %B %Y} "
-             f"and matures on {b['maturity']:%-d %B %Y} ({days} days). Its investment rate of {rfp}% is used as rf: "
-             f"unlike the {disc}% discount rate, it is an annual yield on the price paid (${P} per $100), on a "
-             f"365-day basis, so it is comparable with the annualised returns in part a.")
+             f"and matures on {b['maturity']:%-d %B %Y} ({days} days). Its investment rate of {rfp}% (the equivalent "
+             f"coupon-issue yield) is used as rf: unlike the {disc}% high rate, which is a discount on face value, "
+             f"it is an annual yield on the price paid (${P} per $100), on a 365-day basis, so it is comparable "
+             f"with the annualised returns in part a.")
     L.append("")
     L.append("Weights of the optimal risky portfolio (ORP), stock 1 = MAR, stock 2 = SO")
     L.append(ORP_F)
