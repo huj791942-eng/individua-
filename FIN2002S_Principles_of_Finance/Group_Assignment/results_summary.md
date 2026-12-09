@@ -26,7 +26,7 @@ Group's own Part A table (shared 9 Dec 2026): reproduced, largest difference 4.8
 | both_fell | 8.00000000 | 8.00000000 | +0.00e+00 | OK |
 
 Largest Excel-vs-Python difference across 36 cells: 3.77e-15 (pass, limit 1e-10).
-Recalculation: 843 formulas, 0 errors.
+Recalculation: 1078 formulas, 0 errors.
 Workbook checks: OK: 61 prices and 60 returns per stock; by-hand = Excel functions: YES.
 
 ## Part b
@@ -42,3 +42,28 @@ Workbook checks: OK: 61 prices and 60 returns per stock; by-hand = Excel functio
 | sd_50_rho1 | 0.221870 | 0.221900 | -3.01e-05 | OK |
 
 Excel vs Python, 251 cells of the 31-row table: largest difference 5.00e-16. Two-asset formula vs matrix form w'Σw: 1.67e-16.
+
+## Parts c and d
+
+rf = 4.361% (13-week T-bill investment rate). Re-derived from the auction price 98.924431: investment rate 4.3610%, discount rate 4.2550% (91 days).
+
+| Item | Computed | Brief | Difference | Status |
+|---|---|---|---|---|
+| orp_w1 | 0.565605 | 0.565700 | -9.47e-05 | OK |
+| orp_E | 0.204611 | 0.204600 | +1.12e-05 | OK |
+| orp_sd | 0.176176 | 0.176200 | -2.39e-05 | OK |
+| orp_sharpe | 0.913865 | 0.913800 | +6.52e-05 | OK |
+| sharpe1 | 0.814400 | 0.814400 | +3.94e-07 | OK |
+| sharpe2 | 0.522583 | 0.522600 | -1.69e-05 | OK |
+| mvp_w1 | 0.317703 | 0.317800 | -9.66e-05 | OK |
+| mvp_E | 0.176593 | 0.176600 | -6.61e-06 | OK |
+| mvp_sd | 0.160115 | 0.160100 | +1.47e-05 | OK |
+| mvp_sharpe | 0.830551 | 0.830500 | +5.10e-05 | OK |
+| grid_max_sharpe_w1 | 0.550000 | 0.550000 | +0.00e+00 | OK |
+| grid_max_sharpe | 0.913599 | 0.913500 | +9.92e-05 | OK |
+
+The brief's figures come from unrounded prices; this build uses the 2-dp prices of the group's Part A, which moves the weights by about 0.01 percentage point.
+
+Excel vs Python: 119 cells on 'Part c-d' (largest difference 5.55e-16) and 119 cells in Part_C_D_ORP_MVP.xlsx (largest difference 7.77e-16); 229 formulas, 0 errors in the stand-alone file.
+Independent routes for the weights: matrix solutions Σ⁻¹(μ − rf) and Σ⁻¹1 agree to 0.0e+00; a numerical search for the highest Sharpe ratio and lowest σ agrees to 1.0e-08.
+Workbook checks: flag_cov = Match: same covariance, flag_rates = Yes, flag_orp = Yes, flag_mvp = Yes, flag_grid_orp = Yes, flag_grid_mvp = Yes.

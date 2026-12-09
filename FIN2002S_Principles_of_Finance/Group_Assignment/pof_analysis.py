@@ -2,7 +2,7 @@
 FIN2002S Principles of Finance - group assignment
 Two-stock portfolio analysis: Stock 1 = Marriott International (MAR), Stock 2 = The Southern Company (SO).
 
-Part a pipeline (later parts are added to this same script):
+Pipeline for parts a to d (later parts are added to this same script):
 
     python pof_analysis.py --mar data/MAR.csv --so data/SO.csv --downloaded 2026-12-09
 
@@ -14,6 +14,8 @@ Steps it runs:
   4. Writes POF_MAR_SO_calculations.xlsx with live Excel formulas (no typed results).
   5. Recalculates the workbook with LibreOffice and compares every Excel result with Python.
   6. Writes working_lines.txt (report-ready working) and results_summary.md.
+  7. Parts c-d: risk-free rate, ORP and MVP on a 'Part c-d' sheet, plus a stand-alone Part_C_D_ORP_MVP.xlsx,
+     each checked against Python and against two independent routes (matrix form, numerical search).
 
 Accepted price-file formats: a Yahoo Finance CSV download, a CSV saved by yfinance, or the Yahoo
 Historical Data table copied and pasted into a .txt/.csv file (dividend rows are ignored).
@@ -86,6 +88,25 @@ EXPECTED_B = {
     "E_150": (0.3102, 4), "sd_150": (0.3853, 4),
     "min_w1": (0.30, 2), "min_sd": (0.1602, 4),
     "sd_50_rho1": (0.2219, 4),
+}
+
+# Risk-free rate for parts c and f (brief section 5): the latest 13-week US Treasury bill auction before the
+# analysis date. Published figures, typed as inputs; the workbook re-derives both rates from the price as a check.
+RF_BILL = {
+    "security": "US Treasury bill, 13-week, CUSIP 912797WK9",
+    "auction": date(2026, 12, 7), "issue": date(2026, 12, 10), "maturity": date(2027, 3, 11),
+    "price": 98.924431, "discount_rate": 0.04255, "investment_rate": 0.04361,
+    "url": "https://www.treasurydirect.gov/instit/annceresult/press/preanre/2026/R_20261207_1.pdf",
+}
+RF_SENS = [0.03, 0.04255, 0.04361, 0.05]          # appendix: ORP weight at other risk-free rates
+N_IOS = 21                                         # parts c-d table: w1 = 0% to 100%, as in the group's Part B
+
+# Expected part c-d results from the brief, section 7 (computed there from unrounded prices).
+EXPECTED_CD = {
+    "orp_w1": (0.5657, 4), "orp_E": (0.2046, 4), "orp_sd": (0.1762, 4), "orp_sharpe": (0.9138, 4),
+    "sharpe1": (0.8144, 4), "sharpe2": (0.5226, 4),
+    "mvp_w1": (0.3178, 4), "mvp_E": (0.1766, 4), "mvp_sd": (0.1601, 4), "mvp_sharpe": (0.8305, 4),
+    "grid_max_sharpe_w1": (0.55, 2), "grid_max_sharpe": (0.9135, 4),
 }
 
 # ---------------------------------------------------------------- styles
@@ -261,6 +282,87 @@ def compute_part_b(py: dict) -> dict:
             "E_50": by_w[0.5]["E"], "sd_50": by_w[0.5]["sd"], "E_150": by_w[1.5]["E"], "sd_150": by_w[1.5]["sd"],
             "min_w1": grid[k_min]["w1"], "min_sd": grid[k_min]["sd"], "min_E": grid[k_min]["E"],
             "sd_50_rho1": 0.5 * s1 + 0.5 * s2}
+
+
+def _orp_w1(E1, E2, v1, v2, cov, rf):
+    x1, x2 = E1 - rf, E2 - rf
+    return (x1 * v2 - x2 * cov) / (x1 * v2 + x2 * v1 - (x1 + x2) * cov)
+
+
+def _golden_min(f, lo, hi, tol=1e-12):
+    """Golden-section search for the minimum of a one-humped function on [lo, hi] (independent check)."""
+    g = (math.sqrt(5) - 1) / 2
+    a, b = lo, hi
+    c, d = b - g * (b - a), a + g * (b - a)
+    for _ in range(300):
+        if b - a < tol:
+            break
+        if f(c) < f(d):
+            b, d = d, c
+            c = b - g * (b - a)
+        else:
+            a, c = c, d
+            d = a + g * (b - a)
+    return (a + b) / 2
+
+
+def compute_part_cd(py: dict) -> dict:
+    """Part c (risk-free rate, ORP) and part d (MVP) by the brief's formulas, plus independent routes:
+    the matrix solutions Σ⁻¹(μ - rf) and Σ⁻¹1, and a numerical search for the highest Sharpe / lowest σ."""
+    E1, E2, s1, s2, rho = py["ann_mean1"], py["ann_mean2"], py["ann_sd1"], py["ann_sd2"], py["rho"]
+    v1, v2, cov = s1 ** 2, s2 ** 2, rho * s1 * s2
+    b = RF_BILL
+    days = (b["maturity"] - b["issue"]).days
+    P = b["price"]
+    rf = b["investment_rate"]
+
+    def port(w):
+        return w * E1 + (1 - w) * E2, math.sqrt(w * w * v1 + (1 - w) ** 2 * v2 + 2 * w * (1 - w) * cov)
+
+    def sharpe(w):
+        e, s = port(w)
+        return (e - rf) / s
+
+    out = {"v1": v1, "v2": v2, "cov": cov, "cov_a": py["cov_a"], "days": days, "price": P,
+           "disc_from_price": (100 - P) / 100 * 360 / days, "inv_from_price": (100 - P) / P * 365 / days, "rf": rf}
+    x1, x2 = E1 - rf, E2 - rf
+    t1, t2, t3, t4 = x1 * v2, x2 * cov, x2 * v1, (x1 + x2) * cov
+    w1 = (t1 - t2) / (t1 + t3 - t4)
+    w2 = 1 - w1
+    E, sd = port(w1)
+    out.update(x1=x1, x2=x2, t1=t1, t2=t2, t3=t3, t4=t4, orp_num=t1 - t2, orp_den=t1 + t3 - t4,
+               orp_w1=w1, orp_w2=w2, orp_wsum=w1 + w2, orp_E=E,
+               orp_a=w1 * w1 * v1, orp_b=w2 * w2 * v2, orp_c=2 * w1 * w2 * cov,
+               orp_var=w1 * w1 * v1 + w2 * w2 * v2 + 2 * w1 * w2 * cov, orp_sd=sd, orp_sharpe=(E - rf) / sd,
+               sharpe1=x1 / s1, sharpe2=x2 / s2, sharpe_lo=sharpe(w1 - 0.001), sharpe_hi=sharpe(w1 + 0.001))
+    mn, md = v2 - cov, v1 + v2 - 2 * cov
+    m1 = mn / md
+    Em, sm = port(m1)
+    out.update(mvp_num=mn, mvp_den=md, mvp_w1=m1, mvp_w2=1 - m1, mvp_E=Em, mvp_sd=sm, mvp_sharpe=(Em - rf) / sm,
+               mvp_sd_lo=port(m1 - 0.001)[1], mvp_sd_hi=port(m1 + 0.001)[1])
+    for i, r in enumerate(RF_SENS):
+        out[f"sens_rf_{i}"] = r
+        out[f"sens_w1_{i}"] = _orp_w1(E1, E2, v1, v2, cov, r)
+        out[f"sens_w2_{i}"] = 1 - out[f"sens_w1_{i}"]
+    grid = []
+    for i in range(N_IOS):
+        w = round(i * W_STEP, 10)
+        e, s = port(w)
+        grid.append({"w1": w, "w2": 1 - w, "E": e, "sd": s, "sharpe": (e - rf) / s})
+    out["grid"] = grid
+    k_max = max(range(N_IOS), key=lambda k: grid[k]["sharpe"])
+    k_min = min(range(N_IOS), key=lambda k: grid[k]["sd"])
+    out.update(grid_max_sharpe=grid[k_max]["sharpe"], grid_max_sharpe_w1=grid[k_max]["w1"],
+               grid_min_sd=grid[k_min]["sd"], grid_min_sd_w1=grid[k_min]["w1"])
+    # independent routes
+    sigma = np.cov(np.vstack([py["_r1"], py["_r2"]]), ddof=0) * MONTHS_PER_YEAR
+    z = np.linalg.solve(sigma, np.array([E1, E2]) - rf)
+    u = np.linalg.solve(sigma, np.ones(2))
+    out["chk_orp_matrix"] = abs(z[0] / z.sum() - w1)
+    out["chk_mvp_matrix"] = abs(u[0] / u.sum() - m1)
+    out["chk_orp_search"] = abs(_golden_min(lambda w: -sharpe(w), 0.0, 1.5) - w1)
+    out["chk_mvp_search"] = abs(_golden_min(lambda w: port(w)[1], 0.0, 1.5) - m1)
+    return out
 
 
 # ================================================================ 3. workbook
@@ -608,6 +710,296 @@ def sheet_part_b(wb):
     return ws
 
 
+P10, P8 = "0.0000000000", "0.00000000"          # TEXT() formats used in the written-out working
+
+
+def tx(*parts) -> str:
+    """Build a text formula: plain strings are literal text, (cell, fmt) pairs become TEXT(cell, fmt)."""
+    out = []
+    for p in parts:
+        if isinstance(p, tuple):
+            out.append(f'TEXT({p[0]},"{p[1]}")')
+        else:
+            out.append('"' + p.replace('"', '""') + '"')
+    return "=" + "&".join(out)
+
+
+def sheet_part_cd(wb, title: str, inputs: dict, linked: bool) -> dict:
+    """Parts c and d on one sheet, all live formulas.
+
+    inputs: E1, E2, s1, s2, rho, cov_a -> a link formula (linked=True, green) or a typed value (blue).
+    Returns {key: cell} for the Excel-vs-Python comparison (keys match compute_part_cd)."""
+    ws = wb.create_sheet(title)
+    ref = {}
+    ws["A1"] = "Parts c and d: optimal risky portfolio (ORP) and minimum-variance portfolio (MVP) of MAR and SO"
+    ws["A1"].font = F_TITLE
+    ws["A2"] = ("Stock 1 = MAR, stock 2 = SO. Column C holds live formulas; column D writes each step out with the "
+                "numbers, ready for the report. Yellow cells are inputs you may change.")
+    ws["A2"].font = F_NOTE
+
+    def head(r, text):
+        _set(ws, f"B{r}", text, F_BOLD, fill=FILL_HEAD)
+        _set(ws, f"C{r}", "Value", F_BOLD, fill=FILL_HEAD, align=CENTER)
+        _set(ws, f"D{r}", "Working with the numbers", F_BOLD, fill=FILL_HEAD, border=False)
+
+    def line(r, key, label, value, fmt=None, work=None, font=F_BASE, fill=None):
+        _set(ws, f"B{r}", label)
+        _set(ws, f"C{r}", value, font, fmt, fill)
+        if work is not None:
+            _set(ws, f"D{r}", work, F_BASE, border=False)
+        if key:
+            ref[key] = f"C{r}"
+        return f"C{r}"
+
+    in_font = F_LINK if linked else F_INPUT
+    src = "Part a" if linked else "Part A (group table), typed"
+
+    # ---------------------------------------------------------------- inputs
+    head(4, "Inputs (annualised, from Part a)")
+    E1 = line(5, None, "E(r1): MAR expected return", inputs["E1"], "0.00000000%", f"{src}: average monthly return x 12",
+              in_font)
+    E2 = line(6, None, "E(r2): SO expected return", inputs["E2"], "0.00000000%", f"{src}: average monthly return x 12",
+              in_font)
+    s1 = line(7, None, "σ1: MAR standard deviation", inputs["s1"], "0.00000000%", f"{src}: monthly SD x √12", in_font)
+    s2 = line(8, None, "σ2: SO standard deviation", inputs["s2"], "0.00000000%", f"{src}: monthly SD x √12", in_font)
+    rho = line(9, None, "ρ12: correlation", inputs["rho"], "0.000000000000", f"{src}: CORREL", in_font)
+    v1 = line(10, "v1", "σ1² = σ1 x σ1", f"={s1}^2", P10, tx("= ", (s1, P10), "² = ", ("C10", P10)))
+    v2 = line(11, "v2", "σ2² = σ2 x σ2", f"={s2}^2", P10, tx("= ", (s2, P10), "² = ", ("C11", P10)))
+    cov = line(12, "cov", "ρ12σ1σ2 = ρ12 x σ1 x σ2 (the annual covariance)", f"={rho}*{s1}*{s2}", P10,
+               tx("= ", (rho, "0.000000000000"), " x ", (s1, P10), " x ", (s2, P10), " = ", ("C12", P10)))
+    line(13, "cov_a", "Check: annual covariance in Part a", inputs["cov_a"], P10,
+         '=IF(ABS(C12-C13)<1E-12,"Match: same covariance","CHECK")', in_font)
+    ref["flag_cov"] = "D13"
+
+    # ---------------------------------------------------------------- part c step 1: rf
+    b = RF_BILL
+    head(15, "Part c, step 1: risk-free rate (latest 13-week US Treasury bill)")
+    line(16, None, "Security", b["security"], None, None, F_INPUT)
+    line(17, None, "Auction date", b["auction"], "d mmm yyyy", None, F_INPUT)
+    line(18, None, "Issue date", b["issue"], "d mmm yyyy", None, F_INPUT)
+    line(19, None, "Maturity date", b["maturity"], "d mmm yyyy", None, F_INPUT)
+    days = line(20, "days", "Days to maturity = maturity date − issue date", "=C19-C18", FMT_INT,
+                tx("= ", ("C19", "d mmm yyyy"), " − ", ("C18", "d mmm yyyy"), " = ", ("C20", "0"), " days"))
+    price = line(21, "price", "Auction price (P) per $100 face value", b["price"], "0.000000", None, F_INPUT)
+    line(22, None, "High rate (discount basis), as published", b["discount_rate"], "0.000%", None, F_INPUT)
+    line(23, None, "Investment rate (bond-equivalent yield), as published", b["investment_rate"], "0.000%",
+         "<- used as rf: an annual yield on the price paid (365-day year), comparable with annual returns",
+         F_INPUT, FILL_INPUT)
+    line(24, "disc_from_price", "Check: discount rate = (100 − P) / 100 x 360 / days",
+         f"=(100-{price})/100*360/{days}", "0.0000%",
+         tx("= (100 − ", (price, "0.000000"), ") / 100 x 360 / ", (days, "0"), " = ", ("C24", "0.000%")))
+    line(25, "inv_from_price", "Check: investment rate = (100 − P) / P x 365 / days",
+         f"=(100-{price})/{price}*365/{days}", "0.0000%",
+         tx("= (100 − ", (price, "0.000000"), ") / ", (price, "0.000000"), " x 365 / ", (days, "0"), " = ",
+            ("C25", "0.000%")))
+    _set(ws, "B26", "Both published rates reproduced from the price?")
+    _set(ws, "C26", '=IF(AND(ABS(C24-C22)<0.000005,ABS(C25-C23)<0.000005),"Yes","CHECK")', F_BOLD, align=CENTER)
+    ref["flag_rates"] = "C26"
+    rf = line(27, "rf", "rf used in parts c to f", "=C23", "0.000%", None, F_BOLD, FILL_KEY)
+    ws["B28"] = (f"Source: U.S. Department of the Treasury, Bureau of the Fiscal Service (2026) Treasury auction "
+                 f"results, 13-week bill auctioned 7 December 2026. {b['url']}")
+    ws["B28"].font = F_NOTE
+
+    # ---------------------------------------------------------------- part c step 2: ORP weights
+    head(30, "Part c, step 2: weights of the optimal risky portfolio (ORP)")
+    _set(ws, "B31", "w1 = {[E(r1) − rf]σ2² − [E(r2) − rf]ρ12σ1σ2} / {[E(r1) − rf]σ2² + [E(r2) − rf]σ1² − "
+                    "[E(r1) − rf + E(r2) − rf]ρ12σ1σ2};   w2 = 1 − w1", F_BOLD, border=False)
+    x1 = line(32, "x1", "E(r1) − rf: MAR excess return", f"={E1}-{rf}", "0.00000000%",
+              tx("= ", (E1, "0.00000000%"), " − ", (rf, "0.000%"), " = ", ("C32", "0.00000000%")))
+    x2 = line(33, "x2", "E(r2) − rf: SO excess return", f"={E2}-{rf}", "0.00000000%",
+              tx("= ", (E2, "0.00000000%"), " − ", (rf, "0.000%"), " = ", ("C33", "0.00000000%")))
+    t1 = line(34, "t1", "Term 1 = [E(r1) − rf] x σ2²", f"={x1}*{v2}", P8,
+              tx("= ", (x1, P10), " x ", (v2, P10), " = ", ("C34", P8)))
+    t2 = line(35, "t2", "Term 2 = [E(r2) − rf] x ρ12σ1σ2", f"={x2}*{cov}", P8,
+              tx("= ", (x2, P10), " x ", (cov, P10), " = ", ("C35", P8)))
+    num = line(36, "orp_num", "Numerator = Term 1 − Term 2", f"={t1}-{t2}", P8,
+               tx("= ", (t1, P8), " − ", (t2, P8), " = ", ("C36", P8)), F_BOLD)
+    t3 = line(37, "t3", "Term 3 = [E(r2) − rf] x σ1²", f"={x2}*{v1}", P8,
+              tx("= ", (x2, P10), " x ", (v1, P10), " = ", ("C37", P8)))
+    t4 = line(38, "t4", "Term 4 = [E(r1) − rf + E(r2) − rf] x ρ12σ1σ2", f"=({x1}+{x2})*{cov}", P8,
+              tx("= (", (x1, P10), " + ", (x2, P10), ") x ", (cov, P10), " = ", ("C38", P8)))
+    den = line(39, "orp_den", "Denominator = Term 1 + Term 3 − Term 4", f"={t1}+{t3}-{t4}", P8,
+               tx("= ", (t1, P8), " + ", (t3, P8), " − ", (t4, P8), " = ", ("C39", P8)), F_BOLD)
+    w1 = line(40, "orp_w1", "w1 (MAR) = Numerator / Denominator", f"={num}/{den}", "0.0000%",
+              tx("= ", (num, P8), " / ", (den, P8), " = ", ("C40", "0.0000%")), F_BOLD, FILL_KEY)
+    w2 = line(41, "orp_w2", "w2 (SO) = 1 − w1", f"=1-{w1}", "0.0000%",
+              tx("= 1 − ", (w1, "0.0000%"), " = ", ("C41", "0.0000%")), F_BOLD, FILL_KEY)
+    line(42, "orp_wsum", "Check: w1 + w2", f"={w1}+{w2}", "0.0000%")
+
+    # ---------------------------------------------------------------- part c step 3: E, σ, Sharpe of the ORP
+    head(44, "Part c, step 3: E(rORP), σORP and Sharpe ratio of the ORP")
+    E = line(45, "orp_E", "E(rORP) = w1 x E(r1) + w2 x E(r2)", f"={w1}*{E1}+{w2}*{E2}", "0.0000%",
+             tx("= ", (w1, P8), " x ", (E1, "0.00000000%"), " + ", (w2, P8), " x ", (E2, "0.00000000%"), " = ",
+                ("C45", "0.0000%")), F_BOLD, FILL_KEY)
+    a = line(46, "orp_a", "w1² σ1²", f"={w1}^2*{v1}", P8, tx("= ", (w1, P8), "² x ", (v1, P10), " = ", ("C46", P8)))
+    bb = line(47, "orp_b", "w2² σ2²", f"={w2}^2*{v2}", P8, tx("= ", (w2, P8), "² x ", (v2, P10), " = ", ("C47", P8)))
+    c = line(48, "orp_c", "2 w1 w2 ρ12σ1σ2", f"=2*{w1}*{w2}*{cov}", P8,
+             tx("= 2 x ", (w1, P8), " x ", (w2, P8), " x ", (cov, P10), " = ", ("C48", P8)))
+    var = line(49, "orp_var", "σ²ORP = w1²σ1² + w2²σ2² + 2w1w2ρ12σ1σ2", f"={a}+{bb}+{c}", P8,
+               tx("= ", (a, P8), " + ", (bb, P8), " + ", (c, P8), " = ", ("C49", P8)))
+    sd = line(50, "orp_sd", "σORP = √σ²ORP", f"=SQRT({var})", "0.0000%",
+              tx("= √", (var, P8), " = ", ("C50", "0.0000%")), F_BOLD, FILL_KEY)
+    sh = line(51, "orp_sharpe", "Sharpe ratio of the ORP = [E(rORP) − rf] / σORP", f"=({E}-{rf})/{sd}", "0.0000",
+              tx("= (", (E, "0.0000%"), " − ", (rf, "0.000%"), ") / ", (sd, "0.0000%"), " = ", ("C51", "0.0000")),
+              F_BOLD, FILL_KEY)
+    line(52, "sharpe1", "Sharpe ratio of MAR alone = [E(r1) − rf] / σ1", f"={x1}/{s1}", "0.0000",
+         tx("= ", (x1, "0.0000%"), " / ", (s1, "0.0000%"), " = ", ("C52", "0.0000")))
+    line(53, "sharpe2", "Sharpe ratio of SO alone = [E(r2) − rf] / σ2", f"={x2}/{s2}", "0.0000",
+         tx("= ", (x2, "0.0000%"), " / ", (s2, "0.0000%"), " = ", ("C53", "0.0000")))
+
+    def sharpe_at(w):
+        return (f"=(({w})*{E1}+(1-({w}))*{E2}-{rf})/SQRT(({w})^2*{v1}+(1-({w}))^2*{v2}"
+                f"+2*({w})*(1-({w}))*{cov})")
+    line(54, "sharpe_lo", "Check: Sharpe ratio if w1 is 0.1 percentage point lower", sharpe_at(f"{w1}-0.001"), P8,
+         tx("below the ORP's ", (sh, P8)))
+    line(55, "sharpe_hi", "Check: Sharpe ratio if w1 is 0.1 percentage point higher", sharpe_at(f"{w1}+0.001"), P8,
+         tx("below the ORP's ", (sh, P8)))
+    _set(ws, "B56", "ORP Sharpe ratio above both stocks and both neighbours (it is the maximum)?")
+    _set(ws, "C56", f'=IF(AND({sh}>C52,{sh}>C53,{sh}>C54,{sh}>C55),"Yes","CHECK")', F_BOLD, align=CENTER)
+    ref["flag_orp"] = "C56"
+
+    # ---------------------------------------------------------------- part d: MVP weights
+    head(58, "Part d: weights of the minimum-variance portfolio (MVP)")
+    _set(ws, "B59", "w1 = [σ2² − ρ12σ1σ2] / [σ1² + σ2² − 2ρ12σ1σ2];   w2 = 1 − w1", F_BOLD, border=False)
+    mn = line(60, "mvp_num", "Numerator = σ2² − ρ12σ1σ2", f"={v2}-{cov}", P8,
+              tx("= ", (v2, P10), " − ", (cov, P10), " = ", ("C60", P8)), F_BOLD)
+    md = line(61, "mvp_den", "Denominator = σ1² + σ2² − 2ρ12σ1σ2", f"={v1}+{v2}-2*{cov}", P8,
+              tx("= ", (v1, P10), " + ", (v2, P10), " − 2 x ", (cov, P10), " = ", ("C61", P8)), F_BOLD)
+    m1 = line(62, "mvp_w1", "w1 (MAR) = Numerator / Denominator", f"={mn}/{md}", "0.0000%",
+              tx("= ", (mn, P8), " / ", (md, P8), " = ", ("C62", "0.0000%")), F_BOLD, FILL_KEY)
+    m2 = line(63, "mvp_w2", "w2 (SO) = 1 − w1", f"=1-{m1}", "0.0000%",
+              tx("= 1 − ", (m1, "0.0000%"), " = ", ("C63", "0.0000%")), F_BOLD, FILL_KEY)
+    mE = line(64, "mvp_E", "For the graph (worked in part e): E(rMVP) = w1 E(r1) + w2 E(r2)",
+              f"={m1}*{E1}+{m2}*{E2}", "0.0000%")
+
+    def sd_at(w):
+        return f"=SQRT(({w})^2*{v1}+(1-({w}))^2*{v2}+2*({w})*(1-({w}))*{cov})"
+    msd = line(65, "mvp_sd", "For the graph (worked in part e): σMVP", sd_at(m1), "0.0000%")
+    line(66, "mvp_sd_lo", "Check: σ if w1 is 0.1 percentage point lower", sd_at(f"{m1}-0.001"), "0.000000%",
+         tx("above the MVP's ", (msd, "0.000000%")))
+    line(67, "mvp_sd_hi", "Check: σ if w1 is 0.1 percentage point higher", sd_at(f"{m1}+0.001"), "0.000000%",
+         tx("above the MVP's ", (msd, "0.000000%")))
+    _set(ws, "B68", "MVP σ below both neighbours and below both stocks (it is the minimum)?")
+    _set(ws, "C68", f'=IF(AND({msd}<C66,{msd}<C67,{msd}<{s1},{msd}<{s2}),"Yes","CHECK")', F_BOLD, align=CENTER)
+    ref["flag_mvp"] = "C68"
+
+    # ---------------------------------------------------------------- appendix: rf sensitivity
+    _set(ws, "B70", "Appendix: ORP weight at other risk-free rates", F_BOLD, fill=FILL_HEAD)
+    for col, h in zip("CDE", ["rf", "w1 (MAR)", "w2 (SO)"]):
+        _set(ws, f"{col}70", h, F_BOLD, fill=FILL_HEAD, align=CENTER)
+    labels = ["Round number", "Discount rate of the same bill", "Investment rate (used above)", "Round number"]
+    for i, (r_, lab) in enumerate(zip(RF_SENS, labels)):
+        r = 71 + i
+        _set(ws, f"B{r}", lab)
+        if abs(r_ - b["investment_rate"]) < 1e-12:
+            _set(ws, f"C{r}", f"={rf}", fmt="0.000%")
+        else:
+            _set(ws, f"C{r}", r_, F_INPUT, "0.000%", FILL_INPUT)
+        y1, y2 = f"({E1}-C{r})", f"({E2}-C{r})"
+        _set(ws, f"D{r}", f"=({y1}*{v2}-{y2}*{cov})/({y1}*{v2}+{y2}*{v1}-({y1}+{y2})*{cov})", fmt="0.00%")
+        _set(ws, f"E{r}", f"=1-D{r}", fmt="0.00%")
+        ref[f"sens_rf_{i}"], ref[f"sens_w1_{i}"], ref[f"sens_w2_{i}"] = f"C{r}", f"D{r}", f"E{r}"
+
+    # ---------------------------------------------------------------- IOS table with ORP and MVP
+    T0 = 79
+    T1 = T0 + N_IOS - 1                     # rows 79..99
+    _set(ws, "A76", "Investment opportunity set with the ORP and MVP (0% to 100% MAR in 5% steps, as in Part b)",
+         F_BOLD, border=False)
+    _set(ws, "E77", "Weight step", align=Alignment(horizontal="right"))
+    _set(ws, "F77", W_STEP, F_INPUT, "0%", FILL_INPUT)
+    heads = ["Portfolio", "w1 (MAR)", "w2 (SO)", "E(rp)", "σp", "Sharpe = [E(rp) − rf] / σp", "Note"]
+    for j, h in enumerate(heads, start=1):
+        _set(ws, f"{get_column_letter(j)}78", h, F_BOLD, fill=FILL_HEAD, align=CENTER)
+    rng = lambda col: f"${col}${T0}:${col}${T1}"
+    for i in range(N_IOS):
+        r = T0 + i
+        _set(ws, f"A{r}", i + 1, fmt=FMT_INT, align=CENTER)
+        _set(ws, f"B{r}", f"=ROUND((A{r}-1)*$F$77,10)", fmt="0%", align=CENTER)
+        _set(ws, f"C{r}", f"=1-B{r}", fmt="0%", align=CENTER)
+        _set(ws, f"D{r}", f"=B{r}*${E1[0]}${E1[1:]}+C{r}*${E2[0]}${E2[1:]}", fmt=FMT_ANN)
+        _set(ws, f"E{r}", f"=SQRT(B{r}^2*$C$10+C{r}^2*$C$11+2*B{r}*C{r}*$C$12)", fmt=FMT_ANN)
+        _set(ws, f"F{r}", f"=(D{r}-$C$27)/E{r}", fmt="0.0000")
+        _set(ws, f"G{r}", (f'=IF(B{r}=0,"100% SO",IF(B{r}=1,"100% MAR",""))'
+                           f'&IF(F{r}=MAX({rng("F")}),"highest Sharpe in grid (ORP is near)","")'
+                           f'&IF(E{r}=MIN({rng("E")}),"lowest σ in grid (MVP is near)","")'), F_NOTE)
+        ref[f"tab_E_{i}"], ref[f"tab_sd_{i}"], ref[f"tab_sh_{i}"] = f"D{r}", f"E{r}", f"F{r}"
+    rO, rM = T1 + 2, T1 + 3                 # rows 101, 102: the two portfolios, for the chart
+    for r, name, ww1, ww2, ee, ss in ((rO, "ORP", w1, w2, E, sd), (rM, "MVP", m1, m2, mE, msd)):
+        _set(ws, f"A{r}", name, F_BOLD, align=CENTER, fill=FILL_KEY)
+        _set(ws, f"B{r}", f"={ww1}", F_BOLD, "0.00%", FILL_KEY, CENTER)
+        _set(ws, f"C{r}", f"={ww2}", F_BOLD, "0.00%", FILL_KEY, CENTER)
+        _set(ws, f"D{r}", f"={ee}", F_BOLD, FMT_ANN, FILL_KEY)
+        _set(ws, f"E{r}", f"={ss}", F_BOLD, FMT_ANN, FILL_KEY)
+        _set(ws, f"F{r}", f"=(D{r}-$C$27)/E{r}", F_BOLD, "0.0000", FILL_KEY)
+        _set(ws, f"G{r}", f'="{name}: "&TEXT(B{r},"0.00%")&" MAR / "&TEXT(C{r},"0.00%")&" SO"', F_NOTE)
+    ref["tab_mvp_sharpe"] = f"F{rM}"
+
+    r = rM + 2                              # grid vs formula
+    for col, h in zip("BCDEF", ["Grid (above) vs formula", "Best grid w1", "Formula w1", "Within one 5% step?",
+                                "Grid value"]):
+        _set(ws, f"{col}{r}", h, F_BOLD, fill=FILL_HEAD, align=CENTER)
+    _set(ws, f"B{r + 1}", "Highest Sharpe ratio in the grid vs ORP")
+    _set(ws, f"C{r + 1}", f"=INDEX({rng('B')},MATCH(MAX({rng('F')}),{rng('F')},0))", fmt="0%")
+    _set(ws, f"D{r + 1}", f"={w1}", fmt="0.00%")
+    _set(ws, f"E{r + 1}", f'=IF(ABS(C{r + 1}-D{r + 1})<=$F$77,"Yes","CHECK")', F_BOLD, align=CENTER)
+    _set(ws, f"F{r + 1}", f"=MAX({rng('F')})", fmt="0.0000")
+    _set(ws, f"B{r + 2}", "Lowest σ in the grid vs MVP")
+    _set(ws, f"C{r + 2}", f"=INDEX({rng('B')},MATCH(MIN({rng('E')}),{rng('E')},0))", fmt="0%")
+    _set(ws, f"D{r + 2}", f"={m1}", fmt="0.00%")
+    _set(ws, f"E{r + 2}", f'=IF(ABS(C{r + 2}-D{r + 2})<=$F$77,"Yes","CHECK")', F_BOLD, align=CENTER)
+    _set(ws, f"F{r + 2}", f"=MIN({rng('E')})", fmt=FMT_ANN)
+    ref.update(grid_max_sharpe_w1=f"C{r + 1}", grid_max_sharpe=f"F{r + 1}",
+               grid_min_sd_w1=f"C{r + 2}", grid_min_sd=f"F{r + 2}",
+               flag_grid_orp=f"E{r + 1}", flag_grid_mvp=f"E{r + 2}")
+
+    # ---------------------------------------------------------------- chart
+    from openpyxl.chart import Reference, ScatterChart, Series
+    from openpyxl.chart.data_source import StrRef
+    from openpyxl.chart.marker import Marker
+    from openpyxl.chart.series import SeriesLabel
+
+    ch = ScatterChart()
+    ch.title = "Investment Opportunity Set: MAR and SO, with ORP and MVP"
+    ch.style = 13
+    ch.x_axis.title = "Annualised Portfolio Standard Deviation (Risk)"
+    ch.y_axis.title = "Annualised Expected Portfolio Return"
+    ch.x_axis.number_format = ch.y_axis.number_format = "0%"
+    ch.x_axis.scaling.min, ch.x_axis.scaling.max, ch.x_axis.majorUnit = 0.14, 0.28, 0.02
+    ch.y_axis.scaling.min, ch.y_axis.scaling.max, ch.y_axis.majorUnit = 0.12, 0.28, 0.02
+    ch.x_axis.delete = ch.y_axis.delete = False
+    ch.roundedCorners = False
+    ch.legend.position = "b"
+    ch.height, ch.width = 12, 19
+    q = "'" + title + "'"
+
+    def add(r1, r2, color, label, marker="circle", size=5, line=True):
+        s = Series(Reference(ws, min_col=4, min_row=r1, max_row=r2),
+                   Reference(ws, min_col=5, min_row=r1, max_row=r2))
+        s.tx = SeriesLabel(strRef=StrRef(label)) if label.startswith("'") else SeriesLabel(v=label)
+        s.marker = Marker(symbol=marker, size=size)
+        s.marker.graphicalProperties.solidFill = color
+        s.marker.graphicalProperties.line.solidFill = color
+        if line:
+            s.graphicalProperties.line.solidFill = color
+            s.graphicalProperties.line.width = 22000
+        else:
+            s.graphicalProperties.line.noFill = True
+        s.smooth = False
+        ch.series.append(s)
+
+    add(T0, T1, "5F7FA3", "Investment opportunity set (5% intervals)")
+    add(rO, rO, "D07A12", f"{q}!$G${rO}", marker="star", size=12, line=False)
+    add(rM, rM, "13806A", f"{q}!$G${rM}", marker="triangle", size=10, line=False)
+    add(T1, T1, "B33A46", "100% MAR", marker="diamond", size=8, line=False)
+    add(T0, T0, "6B4FA3", "100% SO", marker="diamond", size=8, line=False)
+    ws.add_chart(ch, "I76")
+
+    for col, w in zip("ABCDEFG", [9, 62, 17, 14, 14, 14, 34]):
+        ws.column_dimensions[col].width = w
+    ws.row_dimensions[78].height = 30
+    return ref
+
+
 def sheet_sources(wb, downloaded_long: str):
     ws = wb.create_sheet("Sources")
     ws["A1"] = "Sources, assumptions and notes"
@@ -661,20 +1053,48 @@ def sheet_sources(wb, downloaded_long: str):
     return ws
 
 
-def build_workbook(mar, so, downloaded_long):
-    wb = Workbook()
-    wb.remove(wb.active)
-    sheet_prices(wb, mar, so, downloaded_long)
-    sheet_part_a(wb)
-    sheet_part_b(wb)
-    sheet_sources(wb, downloaded_long)
+PCD_MAIN = "Part c-d"
+PCD_LINKS = {"E1": f"={PA}!C15", "E2": f"={PA}!D15", "s1": f"={PA}!C16", "s2": f"={PA}!D16",
+             "rho": f"={PA}!C20", "cov_a": f"={PA}!C19"}
+
+
+def _print_setup(wb):
     for ws in wb.worksheets:              # print each sheet landscape, one page wide
         ws.page_setup.orientation = "landscape"
         ws.page_setup.fitToWidth = 1
         ws.page_setup.fitToHeight = 0
         ws.sheet_properties.pageSetUpPr.fitToPage = True
+
+
+def build_workbook(mar, so, downloaded_long) -> dict:
+    wb = Workbook()
+    wb.remove(wb.active)
+    sheet_prices(wb, mar, so, downloaded_long)
+    sheet_part_a(wb)
+    sheet_part_b(wb)
+    ref_cd = sheet_part_cd(wb, PCD_MAIN, PCD_LINKS, linked=True)
+    sheet_sources(wb, downloaded_long)
+    _print_setup(wb)
     wb.active = 1
     wb.save(WORKBOOK)
+    return ref_cd
+
+
+PCD_ALONE_SHEET = "Part C and D"
+
+
+def build_part_cd_workbook(py: dict, path: Path, downloaded_long: str) -> dict:
+    """Stand-alone file for parts c and d: the five Part A results typed in (blue), everything else formulas."""
+    wb = Workbook()
+    wb.remove(wb.active)
+    typed = {"E1": py["ann_mean1"], "E2": py["ann_mean2"], "s1": py["ann_sd1"], "s2": py["ann_sd2"],
+             "rho": py["rho"], "cov_a": py["cov_a"]}
+    ref = sheet_part_cd(wb, PCD_ALONE_SHEET, typed, linked=False)
+    sheet_sources(wb, downloaded_long)
+    _print_setup(wb)
+    wb.active = 0
+    wb.save(path)
+    return ref
 
 
 # Cells read back for the Excel-vs-Python comparison: key -> (sheet, cell)
@@ -699,8 +1119,8 @@ HAND_TO_PY = {"hand_mean1": "mean1", "hand_var1": "var1", "hand_sd1": "sd1", "ha
 
 
 # ================================================================ 4. recalc + compare
-def recalc(recalc_script: Path) -> dict:
-    res = subprocess.run([sys.executable, str(recalc_script), str(WORKBOOK), "90"],
+def recalc(recalc_script: Path, path: Path | None = None) -> dict:
+    res = subprocess.run([sys.executable, str(recalc_script), str(path or WORKBOOK), "90"],
                          capture_output=True, text=True)
     try:
         return json.loads(res.stdout)
@@ -739,6 +1159,28 @@ def compare_part_b(pb: dict) -> tuple[float, int, dict]:
     flags = {"cov_check": ws["I8"].value, "min_note_row": next(
         (PB_FIRST + k for k in range(N_GRID) if "lowest" in str(ws[f"J{PB_FIRST + k}"].value)), None),
         "worked_example": [ws[f"A{PB_LAST + 4 + i}"].value for i in range(1, 4)]}
+    return worst, n, flags
+
+
+def compare_part_cd(cd: dict, path: Path, sheet: str, ref: dict) -> tuple[float, int, dict]:
+    """Every numeric cell of the parts c-d sheet against compute_part_cd; text cells are returned as flags."""
+    ws = load_workbook(path, data_only=True)[sheet]
+    worst, n, flags = 0.0, 0, {}
+    for key, cell in ref.items():
+        xl = ws[cell].value
+        if key.startswith("flag_"):
+            flags[key] = xl
+            continue
+        if key.startswith("tab_"):
+            if key == "tab_mvp_sharpe":
+                pv = cd["mvp_sharpe"]
+            else:
+                _, what, i = key.split("_")
+                pv = cd["grid"][int(i)][{"E": "E", "sd": "sd", "sh": "sharpe"}[what]]
+        else:
+            pv = cd[key]
+        worst = max(worst, abs(float(xl) - float(pv)))
+        n += 1
     return worst, n, flags
 
 
@@ -968,6 +1410,233 @@ def working_lines_part_b(py: dict, pb: dict) -> str:
     return "\n".join(L) + "\n"
 
 
+def figure_part_cd(py: dict, cd: dict, path: Path):
+    """IOS (0% to 100% MAR, as in the group's Part B figure) with the ORP and MVP marked and labelled."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import MultipleLocator, PercentFormatter
+
+    # colours follow the group's Part B figure
+    LINE, MAR_C, SO_C, ORP_C, MVP_C = "#5f7fa3", "#b33a46", "#6b4fa3", "#d07a12", "#13806a"
+    INK, INK2 = "#1a1a1a", "#555555"
+    s1, s2, rho = py["ann_sd1"], py["ann_sd2"], py["rho"]
+    E1, E2 = py["ann_mean1"], py["ann_mean2"]
+    w = np.linspace(0, 1, 401)
+    sx = np.sqrt(w ** 2 * s1 ** 2 + (1 - w) ** 2 * s2 ** 2 + 2 * w * (1 - w) * rho * s1 * s2)
+    sy = w * E1 + (1 - w) * E2
+    g = cd["grid"]
+
+    plt.rcParams.update({"font.size": 9, "axes.edgecolor": INK, "axes.labelcolor": INK, "xtick.color": INK,
+                         "ytick.color": INK, "text.color": INK})
+    fig, ax = plt.subplots(figsize=(7.1, 4.8), dpi=300)
+    ax.grid(True, color="#ebebeb", linewidth=0.6)
+    ax.set_axisbelow(True)
+    ax.plot(sx, sy, color=LINE, lw=1.8, zorder=2)
+    ax.plot([p["sd"] for p in g], [p["E"] for p in g], "o", color=LINE, ms=3.5, zorder=3,
+            label="Investment opportunity set (5% intervals)")
+
+    def point(x, y, color, marker, size, label=None):
+        ax.scatter([x], [y], s=size, marker=marker, color=color, zorder=5, edgecolors="white", linewidths=0.8,
+                   label=label)
+
+    def note(x, y, text, color, dx, dy, ha="left", weight="normal", at=None):
+        """label offset by (dx, dy) points, or placed at data position `at`"""
+        pos, coords = (at, "data") if at else ((dx, dy), "offset points")
+        ax.annotate(text, (x, y), xytext=pos, textcoords=coords, ha=ha, va="center", fontsize=8,
+                    color=color, fontweight=weight, arrowprops=dict(arrowstyle="-", color=color, lw=0.7,
+                                                                    shrinkB=6))
+
+    point(s1, E1, MAR_C, "o", 45)
+    point(s2, E2, SO_C, "o", 45)
+    note(s1, E1, f"100% MAR\n({s1:.2%}, {E1:.2%})", MAR_C, -14, 14, ha="right")
+    note(s2, E2, f"100% SO\n({s2:.2%}, {E2:.2%})", SO_C, 16, -6)
+    point(cd["orp_sd"], cd["orp_E"], ORP_C, "*", 230, "Optimal risky portfolio (ORP)")
+    note(cd["orp_sd"], cd["orp_E"],
+         f"ORP: {cd['orp_w1']:.2%} MAR / {cd['orp_w2']:.2%} SO\n({cd['orp_sd']:.2%}, {cd['orp_E']:.2%}), "
+         f"Sharpe ratio {cd['orp_sharpe']:.4f}", ORP_C, 0, 0, weight="bold", at=(0.152, 0.236))
+    point(cd["mvp_sd"], cd["mvp_E"], MVP_C, "^", 90, "Minimum-variance portfolio (MVP)")
+    note(cd["mvp_sd"], cd["mvp_E"],
+         f"MVP: {cd['mvp_w1']:.2%} MAR / {cd['mvp_w2']:.2%} SO\n({cd['mvp_sd']:.2%}, {cd['mvp_E']:.2%})",
+         MVP_C, 26, -4, weight="bold")
+
+    ax.set_title("Investment Opportunity Set: MAR and SO, with the ORP and MVP", fontsize=11.5, fontweight="bold")
+    ax.set_xlabel("Annualised Portfolio Standard Deviation (Risk)")
+    ax.set_ylabel("Annualised Expected Portfolio Return")
+    ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    ax.xaxis.set_major_locator(MultipleLocator(0.02))
+    ax.yaxis.set_major_locator(MultipleLocator(0.02))
+    ax.set_xlim(0.147, 0.276)
+    ax.set_ylim(0.13, 0.28)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.legend(loc="lower right", frameon=False, fontsize=8)
+    fig.text(0.01, 0.01, "Points are labelled (standard deviation, expected return). rf = 4.361% (13-week US T-bill, "
+                         "auctioned 7 Dec 2026).\nData: Yahoo Finance monthly Adj Close (2 dp), Nov 2021 to Nov 2026, "
+                         "60 monthly returns; w1 = weight in MAR, w2 = 1 − w1.", fontsize=6.5, color=INK2)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    fig.savefig(path, dpi=300)
+    plt.close(fig)
+
+
+def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
+    """Parts c and d written out. Every printed result is re-computed from the printed inputs (decimal
+    arithmetic) and must round to the same digits, so a reader can check each line by hand."""
+    from decimal import ROUND_HALF_EVEN, Decimal as Dm
+
+    def f(x, dp):
+        return f"{x:.{dp}f}"
+
+    def same(expr, dp, shown, what):
+        got = str(Dm(expr).quantize(Dm(1).scaleb(-dp), rounding=ROUND_HALF_EVEN))
+        assert got == shown, f"part c/d working '{what}': hand check gives {got}, printed {shown}"
+        return shown
+
+    b = RF_BILL
+    E1, E2, s1, s2, rho = py["ann_mean1"], py["ann_mean2"], py["ann_sd1"], py["ann_sd2"], py["rho"]
+    rf = cd["rf"]
+    rfp = f(rf * 100, 3)                                           # "4.361"
+    e1p, e2p = f(E1 * 100, 8), f(E2 * 100, 8)                      # % with 8 dp, as in the Part A table
+    v1, v2, cov = f(cd["v1"], 10), f(cd["v2"], 10), f(cd["cov"], 10)
+    rho_s, s1_s, s2_s = f(rho, 12), f(s1, 10), f(s2, 10)
+    same(Dm(rho_s) * Dm(s1_s) * Dm(s2_s), 10, cov, "cov = rho s1 s2")
+    same(Dm(s1_s) ** 2, 10, v1, "s1^2")
+    same(Dm(s2_s) ** 2, 10, v2, "s2^2")
+    x1p = same(Dm(e1p) - Dm(rfp), 8, f(cd["x1"] * 100, 8), "x1")
+    x2p = same(Dm(e2p) - Dm(rfp), 8, f(cd["x2"] * 100, 8), "x2")
+    x1, x2 = f(cd["x1"], 10), f(cd["x2"], 10)
+    t1 = same(Dm(x1) * Dm(v2), 8, f(cd["t1"], 8), "t1")
+    t2 = same(Dm(x2) * Dm(cov), 8, f(cd["t2"], 8), "t2")
+    num = same(Dm(t1) - Dm(t2), 8, f(cd["orp_num"], 8), "num")
+    t3 = same(Dm(x2) * Dm(v1), 8, f(cd["t3"], 8), "t3")
+    xs = str(Dm(x1) + Dm(x2))         # exact sum of the two printed figures (what a reader adds by hand)
+    t4 = same(Dm(xs) * Dm(cov), 8, f(cd["t4"], 8), "t4")
+    den = same(Dm(t1) + Dm(t3) - Dm(t4), 8, f(cd["orp_den"], 8), "den")
+    w1 = same(Dm(num) / Dm(den), 6, f(cd["orp_w1"], 6), "w1")
+    w2 = same(1 - Dm(w1), 6, f(cd["orp_w2"], 6), "w2")
+    W1, W2 = f(cd["orp_w1"], 8), f(cd["orp_w2"], 8)
+    p1 = same(Dm(W1) * Dm(e1p), 6, f(cd["orp_w1"] * E1 * 100, 6), "w1 E1")   # 6 dp so the sum re-adds
+    p2 = same(Dm(W2) * Dm(e2p), 6, f(cd["orp_w2"] * E2 * 100, 6), "w2 E2")
+    Ep = same(Dm(p1) + Dm(p2), 4, f(cd["orp_E"] * 100, 4), "E(ORP)")
+    a = same(Dm(W1) ** 2 * Dm(v1), 8, f(cd["orp_a"], 8), "a")
+    bb = same(Dm(W2) ** 2 * Dm(v2), 8, f(cd["orp_b"], 8), "b")
+    c = same(2 * Dm(W1) * Dm(W2) * Dm(cov), 8, f(cd["orp_c"], 8), "c")
+    var = same(Dm(a) + Dm(bb) + Dm(c), 8, f(cd["orp_var"], 8), "var")
+    sdp = same(Dm(var).sqrt() * 100, 4, f(cd["orp_sd"] * 100, 4), "sd")
+    exc = same(Dm(Ep) - Dm(rfp), 4, f((cd["orp_E"] - rf) * 100, 4), "E - rf")
+    sh = same(Dm(exc) / Dm(sdp), 4, f(cd["orp_sharpe"], 4), "Sharpe")
+    sd1p, sd2p = f(s1 * 100, 4), f(s2 * 100, 4)
+    x1s, x2s = f(cd["x1"] * 100, 4), f(cd["x2"] * 100, 4)
+    sh1 = same(Dm(x1s) / Dm(sd1p), 4, f(cd["sharpe1"], 4), "Sharpe MAR")
+    sh2 = same(Dm(x2s) / Dm(sd2p), 4, f(cd["sharpe2"], 4), "Sharpe SO")
+    P = f(b["price"], 6)
+    days = cd["days"]
+    inv = same((100 - Dm(P)) / Dm(P) * 365 / days * 100, 3, rfp, "investment rate")
+    disc = same((100 - Dm(P)) / 100 * 360 / days * 100, 3, f(b["discount_rate"] * 100, 3), "discount rate")
+    mn = same(Dm(v2) - Dm(cov), 8, f(cd["mvp_num"], 8), "mvp num")
+    md = same(Dm(v1) + Dm(v2) - 2 * Dm(cov), 8, f(cd["mvp_den"], 8), "mvp den")
+    m1 = same(Dm(mn) / Dm(md), 6, f(cd["mvp_w1"], 6), "mvp w1")
+    m2 = same(1 - Dm(m1), 6, f(cd["mvp_w2"], 6), "mvp w2")
+    pc = lambda x: f"{x:.2%}"
+
+    L = ["", "PART C - WORKING", "=" * 70]
+    L.append("Step 1 - Risk-free rate")
+    L.append("Both MAR (Nasdaq) and SO (NYSE) are listed in the United States, so the risk-free rate is proxied by the "
+             "yield on the latest 13-week (3-month) US Treasury bill. A T-bill is a short-term obligation of the US "
+             "government, so it has negligible default risk, and its short maturity means its price hardly moves "
+             "when interest rates change.")
+    L.append(f"Security: {b['security']}")
+    L.append(f"Auction date: {b['auction']:%-d %B %Y} (the latest 13-week auction before the analysis date, "
+             f"{downloaded_long})")
+    L.append(f"Issue date: {b['issue']:%-d %B %Y};  maturity date: {b['maturity']:%-d %B %Y} ({days} days)")
+    L.append(f"Auction price: ${P} per $100 face value;  high (discount) rate {disc}%;  investment rate {inv}%")
+    L.append(f"rf = {rfp}%, the investment rate (bond-equivalent yield). It is an annual yield on the amount actually "
+             f"paid for the bill, on a 365-day year, so it is comparable with the annualised expected returns from "
+             f"part a. The discount rate ({disc}%) is calculated on the face value and a 360-day year, so it "
+             f"understates the return earned.")
+    L.append("Check, both published rates follow from the price:")
+    L.append(f"  investment rate = (100 − P) / P x 365 / days = (100 − {P}) / {P} x 365 / {days} = {inv}%")
+    L.append(f"  discount rate = (100 − P) / 100 x 360 / days = (100 − {P}) / 100 x 360 / {days} = {disc}%")
+    L.append(f"Reference (Harvard): U.S. Department of the Treasury, Bureau of the Fiscal Service (2026) Treasury "
+             f"auction results: 13-week bill, CUSIP 912797WK9, auction date 7 December 2026. Available at: "
+             f"{b['url']} (Accessed: {downloaded_long}).")
+    L.append("")
+    L.append("Step 2 - Weights of the optimal risky portfolio (ORP)")
+    L.append("w1 = {[E(r1) − rf]σ2² − [E(r2) − rf]ρ12σ1σ2} / {[E(r1) − rf]σ2² + [E(r2) − rf]σ1² − "
+             "[E(r1) − rf + E(r2) − rf]ρ12σ1σ2}")
+    L.append("w2 = 1 − w1")
+    L.append(f"Inputs (part a): E(r1) = {e1p}%, E(r2) = {e2p}%, σ1² = {v1}, σ2² = {v2}, "
+             f"ρ12σ1σ2 = {rho_s} x {s1_s} x {s2_s} = {cov} (the annual covariance), rf = {rfp}%.")
+    L.append("Excess returns:")
+    L.append(f"  E(r1) − rf = {e1p}% − {rfp}% = {x1p}%")
+    L.append(f"  E(r2) − rf = {e2p}% − {rfp}% = {x2p}%")
+    L.append("Numerator:")
+    L.append(f"  [E(r1) − rf]σ2² = {x1} x {v2} = {t1}")
+    L.append(f"  [E(r2) − rf]ρ12σ1σ2 = {x2} x {cov} = {t2}")
+    L.append(f"  Numerator = {t1} − {t2} = {num}")
+    L.append("Denominator:")
+    L.append(f"  [E(r1) − rf]σ2² = {t1} (as in the numerator)")
+    L.append(f"  [E(r2) − rf]σ1² = {x2} x {v1} = {t3}")
+    L.append(f"  [E(r1) − rf + E(r2) − rf]ρ12σ1σ2 = ({x1} + {x2}) x {cov} = {xs} x {cov} = {t4}")
+    L.append(f"  Denominator = {t1} + {t3} − {t4} = {den}")
+    L.append(f"w1 (MAR) = {num} / {den} = {w1} = {pc(cd['orp_w1'])}")
+    L.append(f"w2 (SO) = 1 − {w1} = {w2} = {pc(cd['orp_w2'])}")
+    L.append("")
+    L.append("Comment:")
+    L.append(f"Both weights are positive, so the ORP is a long-only portfolio: no short selling is needed. It puts "
+             f"{pc(cd['orp_w1'])} in MAR, the stock with the higher reward per unit of risk (Sharpe ratio {sh1} "
+             f"against {sh2} for SO), but it still holds {pc(cd['orp_w2'])} in SO. Because the correlation is low "
+             f"(ρ12 = {rho:.4f}), adding SO lowers risk by proportionally more than it lowers the excess return, which "
+             f"raises the Sharpe ratio of the mix.")
+    L.append("")
+    L.append("Step 3 - Calculation of the expected return and standard deviation of this optimal risky portfolio (ORP)")
+    L.append(f"Using the weights above (to 8 decimal places, w1 = {W1} and w2 = {W2}):")
+    L.append(f"E(rORP) = w1 x E(r1) + w2 x E(r2) = {W1} x {e1p}% + {W2} x {e2p}% = {p1}% + {p2}% = {Ep}%")
+    L.append(f"σ²ORP = w1²σ1² + w2²σ2² + 2w1w2ρ12σ1σ2 = {W1}² x {v1} + {W2}² x {v2} + 2 x {W1} x {W2} x {cov}")
+    L.append(f"      = {a} + {bb} + {c} = {var}")
+    L.append(f"σORP = √{var} = {sdp}%")
+    L.append(f"Sharpe ratio of the ORP = [E(rORP) − rf] / σORP = ({Ep}% − {rfp}%) / {sdp}% = {exc}% / {sdp}% = {sh}")
+    L.append(f"For comparison, Sharpe ratio of MAR alone = {x1s}% / {sd1p}% = {sh1}; SO alone = {x2s}% / {sd2p}% = {sh2}.")
+    L.append("")
+    L.append("Comment:")
+    L.append(f"The ORP is expected to earn {pc(cd['orp_E'])} a year with a standard deviation of {pc(cd['orp_sd'])}. "
+             f"Its Sharpe ratio of {sh} is the highest of any MAR/SO combination: higher than MAR alone ({sh1}) and "
+             f"SO alone ({sh2}), and higher than every row of the 5% table (the best row, {cd['grid_max_sharpe_w1']:.0%} "
+             f"MAR, gives {cd['grid_max_sharpe']:.4f}). On the investment opportunity set it lies on the upper, "
+             f"efficient part of the curve, between the 55% and 60% MAR points; it is the point at which a straight "
+             f"line drawn from the risk-free rate just touches the curve (the Capital Market Line of part f).")
+    L.append(f"Graph: the ORP is marked and labelled on the investment opportunity set at σ = {pc(cd['orp_sd'])}, "
+             f"E = {pc(cd['orp_E'])} (figure_part_c_d_orp_mvp.png).")
+    sens = "; ".join(f"rf {cd[f'sens_rf_{i}']:.3%}: w1 = {cd[f'sens_w1_{i}']:.2%}" for i in range(len(RF_SENS)))
+    L.append(f"Appendix, sensitivity to rf: {sens}. The ORP moves only slightly towards MAR as rf rises.")
+
+    L.append("")
+    L.append("PART D - WORKING")
+    L.append("=" * 70)
+    L.append("Weights of the minimum-variance portfolio (MVP)")
+    L.append("w1 = [σ2² − ρ12σ1σ2] / [σ1² + σ2² − 2ρ12σ1σ2]")
+    L.append("w2 = 1 − w1")
+    L.append(f"Inputs (part a): σ1² = {v1}, σ2² = {v2}, ρ12σ1σ2 = {cov}.")
+    L.append(f"Numerator = σ2² − ρ12σ1σ2 = {v2} − {cov} = {mn}")
+    L.append(f"Denominator = σ1² + σ2² − 2ρ12σ1σ2 = {v1} + {v2} − 2 x {cov} = {md}")
+    L.append(f"w1 (MAR) = {mn} / {md} = {m1} = {pc(cd['mvp_w1'])}")
+    L.append(f"w2 (SO) = 1 − {m1} = {m2} = {pc(cd['mvp_w2'])}")
+    L.append("")
+    L.append("Comment:")
+    L.append(f"The MVP puts {pc(cd['mvp_w2'])} in SO, the less volatile stock (σ {pc(s2)} against {pc(s1)} for MAR), "
+             f"and {pc(cd['mvp_w1'])} in MAR. It does not hold SO alone: with a correlation of only {rho:.4f}, adding "
+             f"some MAR lowers total risk below that of either stock. The formula uses only the variances and the "
+             f"covariance, not expected returns or the risk-free rate. The result agrees with the investment "
+             f"opportunity set table in part b, where the lowest standard deviation of the 5% rows is at "
+             f"{cd['grid_min_sd_w1']:.0%} MAR ({pc(cd['grid_min_sd'])}). The MVP holds less MAR than the ORP "
+             f"({pc(cd['mvp_w1'])} against {pc(cd['orp_w1'])}), because it seeks the lowest risk rather than the best "
+             f"return per unit of risk.")
+    L.append(f"For the graph (calculated in full in part e): E(rMVP) = {pc(cd['mvp_E'])}, σMVP = {pc(cd['mvp_sd'])}; "
+             f"the MVP is marked on the same graph as the ORP.")
+    return "\n".join(L) + "\n"
+
+
 # ================================================================ main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1002,7 +1671,7 @@ def main():
     py = compute_part_a(mar["adj_close"].to_numpy(float), so["adj_close"].to_numpy(float))
     print(f"  numpy vs pandas/np.cov cross-check, max difference: {py['_lib_max_diff']:.2e}")
 
-    build_workbook(mar, so, downloaded_long)
+    ref_cd = build_workbook(mar, so, downloaded_long)
     rc = recalc(args.recalc_script)
     print("\nRECALC", json.dumps(rc))
     if rc.get("status") != "success" or rc.get("total_errors", 1) != 0 or rc.get("not_computed"):
@@ -1038,7 +1707,38 @@ def main():
         print(f"  {key:10s} computed={val:.6f} brief={ref:.6f} diff={diff:+.2e} {status}")
     figure_part_b(py, pb, out / "figure_part_b_ios.png")
 
-    text = working_lines_part_a(py, mar, so, downloaded_long) + working_lines_part_b(py, pb)
+    # ------------------------------------------------------------ parts c and d
+    cd = compute_part_cd(py)
+    worst_cd, n_cd, flags_cd = compare_part_cd(cd, WORKBOOK, PCD_MAIN, ref_cd)
+    alone = out / "Part_C_D_ORP_MVP.xlsx"
+    ref_alone = build_part_cd_workbook(py, alone, downloaded_long)
+    rc_alone = recalc(args.recalc_script, alone)
+    if rc_alone.get("status") != "success" or rc_alone.get("total_errors", 1) != 0 or rc_alone.get("not_computed"):
+        raise SystemExit(f"{alone.name} has formula errors or uncomputed formulas: {rc_alone}")
+    worst_al, n_al, flags_al = compare_part_cd(cd, alone, PCD_ALONE_SHEET, ref_alone)
+    print("\nPARTS C-D: EXCEL vs PYTHON")
+    print(f"  {WORKBOOK.name} '{PCD_MAIN}': {n_cd} cells, largest difference {worst_cd:.2e} "
+          f"({'PASS' if worst_cd < 1e-10 else 'FAIL'})")
+    print(f"  {alone.name} '{PCD_ALONE_SHEET}': {n_al} cells, largest difference {worst_al:.2e} "
+          f"({'PASS' if worst_al < 1e-10 else 'FAIL'}); recalc {json.dumps(rc_alone)}")
+    print(f"  flags (main): {flags_cd}")
+    print(f"  flags (stand-alone): {flags_al}")
+    print(f"  independent routes: ORP matrix Σ⁻¹(μ−rf) {cd['chk_orp_matrix']:.1e}, numerical max-Sharpe search "
+          f"{cd['chk_orp_search']:.1e}; MVP matrix Σ⁻¹1 {cd['chk_mvp_matrix']:.1e}, numerical min-σ search "
+          f"{cd['chk_mvp_search']:.1e}")
+    bad = [k for k, v in {**flags_cd, **flags_al}.items() if not str(v).startswith(("Yes", "Match"))]
+    if bad or max(worst_cd, worst_al) >= 1e-10 or max(cd["chk_orp_matrix"], cd["chk_mvp_matrix"]) >= 1e-10 \
+            or max(cd["chk_orp_search"], cd["chk_mvp_search"]) >= 1e-6:
+        raise SystemExit(f"parts c-d checks failed: {bad}")
+    exp_cd = compare_expected(cd, EXPECTED_CD)
+    print("PARTS C-D vs BRIEF SECTION 7")
+    for key, val, ref, diff, status in exp_cd:
+        print(f"  {key:18s} computed={val:.6f} brief={ref:.6f} diff={diff:+.2e} {status}")
+    figure_part_cd(py, cd, out / "figure_part_c_d_orp_mvp.png")
+    text_cd = working_lines_part_cd(py, cd, downloaded_long)
+    (out / "working_lines_part_c_d.txt").write_text(text_cd.lstrip("\n"), encoding="utf-8")
+
+    text = working_lines_part_a(py, mar, so, downloaded_long) + working_lines_part_b(py, pb) + text_cd
     (out / "working_lines.txt").write_text(text, encoding="utf-8")
 
     summary = ["# Results summary vs brief section 7", "",
@@ -1060,9 +1760,26 @@ def main():
     for key, val, ref, diff, status in exp_b:
         summary.append(f"| {key} | {val:.6f} | {ref:.6f} | {diff:+.2e} | {status} |")
     summary += ["", f"Excel vs Python, {n_b} cells of the 31-row table: largest difference {worst_b:.2e}. "
-                    f"Two-asset formula vs matrix form w'Σw: {pb['matrix_max_diff']:.2e}.", ""]
+                    f"Two-asset formula vs matrix form w'Σw: {pb['matrix_max_diff']:.2e}.", "",
+                "## Parts c and d", "",
+                f"rf = {cd['rf']:.3%} (13-week T-bill investment rate). Re-derived from the auction price "
+                f"{RF_BILL['price']}: investment rate {cd['inv_from_price']:.4%}, discount rate "
+                f"{cd['disc_from_price']:.4%} ({cd['days']} days).", "",
+                "| Item | Computed | Brief | Difference | Status |", "|---|---|---|---|---|"]
+    for key, val, ref, diff, status in exp_cd:
+        summary.append(f"| {key} | {val:.6f} | {ref:.6f} | {diff:+.2e} | {status} |")
+    summary += ["", "The brief's figures come from unrounded prices; this build uses the 2-dp prices of the group's "
+                    "Part A, which moves the weights by about 0.01 percentage point.", "",
+                f"Excel vs Python: {n_cd} cells on '{PCD_MAIN}' (largest difference {worst_cd:.2e}) and {n_al} cells "
+                f"in {alone.name} (largest difference {worst_al:.2e}); {rc_alone.get('total_formulas')} formulas, "
+                f"{rc_alone.get('total_errors')} errors in the stand-alone file.",
+                f"Independent routes for the weights: matrix solutions Σ⁻¹(μ − rf) and Σ⁻¹1 agree to "
+                f"{max(cd['chk_orp_matrix'], cd['chk_mvp_matrix']):.1e}; a numerical search for the highest Sharpe "
+                f"ratio and lowest σ agrees to {max(cd['chk_orp_search'], cd['chk_mvp_search']):.1e}.",
+                f"Workbook checks: {', '.join(f'{k} = {v}' for k, v in flags_cd.items())}.", ""]
     (out / "results_summary.md").write_text("\n".join(summary), encoding="utf-8")
-    print(f"\nWrote {WORKBOOK.name}, working_lines.txt, results_summary.md, figure_part_b_ios.png")
+    print(f"\nWrote {WORKBOOK.name}, {alone.name}, working_lines.txt, working_lines_part_c_d.txt, "
+          f"results_summary.md, figure_part_b_ios.png, figure_part_c_d_orp_mvp.png")
 
 
 if __name__ == "__main__":
