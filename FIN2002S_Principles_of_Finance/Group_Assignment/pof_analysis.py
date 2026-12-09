@@ -72,6 +72,14 @@ EXPECTED_A = {
     "both_fell": (8, 0),
 }
 
+# The group's own Part A table (screenshot shared 9 Dec 2026), computed from 2-dp Yahoo prices.
+GROUP_A = {
+    "mean1": 2.11421981e-2, "mean2": 1.17238866e-2, "var1": 0.005546000843, "var2": 0.002875660029,
+    "sd1": 7.44714767e-2, "sd2": 5.36251809e-2, "ann_mean1": 25.37063772e-2, "ann_mean2": 14.06866395e-2,
+    "ann_var1": 0.066552010112, "ann_var2": 0.034507920354, "ann_sd1": 25.79767627e-2, "ann_sd2": 18.57630759e-2,
+    "cov_m": 0.000548748228, "cov_a": 0.006584978732, "rho": 0.137408751781,
+}
+
 # Expected Part b results from the brief, section 7 (annual figures shown to 2 dp in %).
 EXPECTED_B = {
     "E_50": (0.1972, 4), "sd_50": (0.1690, 4),
@@ -97,7 +105,10 @@ BOX = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 WRAP = Alignment(wrap_text=True, vertical="top")
 CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
-FMT_PRICE = "0.000000"
+FMT_PRICE = "0.000000"     # reset in main() to match --price-decimals
+FMT_6 = "0.000000"
+PRICE_DP = None            # None = full precision; 2 = as displayed on the Yahoo Historical Data page
+PRICE_NOTE = ""
 FMT_RET = "0.0000%"
 FMT_ANN = "0.00%"
 FMT_VAR = "0.00000000"
@@ -174,6 +185,8 @@ def load_adj_close(path: Path, ticker: str) -> pd.DataFrame:
                          f"missing months: {[str(m) for m in missing]}")
     if (df["adj_close"] <= 0).any():
         raise SystemExit(f"{ticker}: non-positive price found")
+    if PRICE_DP is not None:
+        df["adj_close"] = df["adj_close"].round(PRICE_DP)
     return df[["month", "label", "adj_close"]]
 
 
@@ -183,8 +196,9 @@ def validate_prices(ticker: str, df: pd.DataFrame) -> list[str]:
     for month, ref in VALIDATION_PRICES[ticker].items():
         got = by_month[month]
         diff = got - ref
-        status = "OK" if abs(diff) <= 5e-5 else "DIFFERENT"
-        notes.append(f"{ticker} {month}: file {got:.6f} vs brief {ref:.4f} (diff {diff:+.6f}) {status}")
+        tol = 5e-5 if PRICE_DP is None else 0.5 * 10 ** (-PRICE_DP) + 5e-5
+        status = "OK" if abs(diff) <= tol else "DIFFERENT"
+        notes.append(f"{ticker} {month}: used {got:.6f} vs brief {ref:.4f} (diff {diff:+.6f}) {status}")
     return notes
 
 
@@ -276,7 +290,7 @@ def sheet_prices(wb, mar: pd.DataFrame, so: pd.DataFrame, downloaded: str):
     ws["A1"] = "Monthly adjusted closing prices and monthly returns: MAR (Stock 1) and SO (Stock 2)"
     ws["A1"].font = F_TITLE
     ws["A2"] = (f"Source: Yahoo Finance historical data, Frequency = Monthly, column 'Adj Close' "
-                f"(dividends and splits adjusted). Downloaded {downloaded}. Each month = adjusted close on the "
+                f"(dividends and splits adjusted){PRICE_NOTE}. Downloaded {downloaded}. Each month = adjusted close on the "
                 f"month's last trading day (Yahoo labels the bar with the 1st of the month).")
     ws["A3"] = ("Blue = input prices typed from Yahoo Finance; black = formulas. "
                 "Return r(t) = P(t) / P(t-1) - 1. Deviations use the mean in row 69 (population formulas, n = 60).")
@@ -315,7 +329,7 @@ def sheet_prices(wb, mar: pd.DataFrame, so: pd.DataFrame, downloaded: str):
     _set(ws, f"A{MEAN_ROW}", "Mean = Σ / n", F_BOLD, fill=FILL_KEY)
     for r in (SUM_ROW, N_ROW, MEAN_ROW):
         ws.merge_cells(f"A{r}:D{r}")
-    sum_fmt = {"E": FMT_PRICE, "F": FMT_PRICE, "G": FMT_VAR, "H": FMT_VAR,
+    sum_fmt = {"E": FMT_6, "F": FMT_6, "G": FMT_VAR, "H": FMT_VAR,
                "I": FMT_VAR, "J": FMT_VAR, "K": FMT_VAR, "L": FMT_INT}
     for col, fmt in sum_fmt.items():
         _set(ws, f"{col}{SUM_ROW}", f"=SUM({rng(col)})", F_BOLD, fmt, FILL_KEY)
@@ -355,9 +369,10 @@ def sheet_part_a(wb):
         _set(ws, f"{get_column_letter(j)}6", h, F_BOLD, fill=FILL_HEAD, align=CENTER)
 
     pr = lambda c, a=R0, b=LAST: f"{PR}!{c}{a}:{c}{b}"
-    ex = (f'="MAR: "&TEXT({PR}!C{R0},"0.000000")&" / "&TEXT({PR}!C{FIRST},"0.000000")&" - 1 = "'
-          f'&TEXT({PR}!E{R0},"0.0000%")&";   SO: "&TEXT({PR}!D{R0},"0.000000")&" / "'
-          f'&TEXT({PR}!D{FIRST},"0.000000")&" - 1 = "&TEXT({PR}!F{R0},"0.0000%")')
+    tp = FMT_PRICE
+    ex = (f'="MAR: "&TEXT({PR}!C{R0},"{tp}")&" / "&TEXT({PR}!C{FIRST},"{tp}")&" - 1 = "'
+          f'&TEXT({PR}!E{R0},"0.0000%")&";   SO: "&TEXT({PR}!D{R0},"{tp}")&" / "'
+          f'&TEXT({PR}!D{FIRST},"{tp}")&" - 1 = "&TEXT({PR}!F{R0},"0.0000%")')
     # (row, step, item, MAR formula, SO formula or None for a pair value, number format, method text, font)
     rows = [
         (7, "1", "Monthly adjusted closing prices: number of observations",
@@ -415,7 +430,7 @@ def sheet_part_a(wb):
         _set(ws, f"{get_column_letter(j)}24", h or None, F_BOLD, fill=FILL_HEAD, align=CENTER)
     hand = [
         # row, label, MAR by hand, SO by hand (None = pair value), MAR function, SO function, fmt
-        (25, "Σr (sum of the 60 monthly returns)", f"={PR}!E{SUM_ROW}", f"={PR}!F{SUM_ROW}", None, None, FMT_PRICE),
+        (25, "Σr (sum of the 60 monthly returns)", f"={PR}!E{SUM_ROW}", f"={PR}!F{SUM_ROW}", None, None, FMT_6),
         (26, "Mean = Σr / 60", f"=C25/{PR}!E{N_ROW}", f"=D25/{PR}!F{N_ROW}", "=C12", "=D12", FMT_RET),
         (27, "Σ(r - mean)²", f"={PR}!I{SUM_ROW}", f"={PR}!J{SUM_ROW}", None, None, FMT_VAR),
         (28, "Variance = Σ(r - mean)² / 60", f"=C27/{PR}!E{N_ROW}", f"=D27/{PR}!F{N_ROW}", "=C13", "=D13", FMT_VAR),
@@ -507,10 +522,10 @@ def sheet_part_b(wb):
         _set(ws, f"B{r}", f"=ROUND((A{r}-1)*$C$10,10)", fmt="0%", fill=fill)
         _set(ws, f"C{r}", f"=1-B{r}", fmt="0%", fill=fill)
         _set(ws, f"D{r}", f"=B{r}*$C$4+C{r}*$C$5", F_BOLD, FMT_ANN, fill)
-        _set(ws, f"E{r}", f"=B{r}^2*$C$6^2", fmt=FMT_PRICE, fill=fill)
-        _set(ws, f"F{r}", f"=C{r}^2*$C$7^2", fmt=FMT_PRICE, fill=fill)
-        _set(ws, f"G{r}", f"=2*B{r}*C{r}*$C$8*$C$6*$C$7", fmt=FMT_PRICE, fill=fill)
-        _set(ws, f"H{r}", f"=E{r}+F{r}+G{r}", fmt=FMT_PRICE, fill=fill)
+        _set(ws, f"E{r}", f"=B{r}^2*$C$6^2", fmt=FMT_6, fill=fill)
+        _set(ws, f"F{r}", f"=C{r}^2*$C$7^2", fmt=FMT_6, fill=fill)
+        _set(ws, f"G{r}", f"=2*B{r}*C{r}*$C$8*$C$6*$C$7", fmt=FMT_6, fill=fill)
+        _set(ws, f"H{r}", f"=E{r}+F{r}+G{r}", fmt=FMT_6, fill=fill)
         _set(ws, f"I{r}", f"=SQRT(H{r})", F_BOLD, FMT_ANN, fill)
         _set(ws, f"J{r}", (f'=IF(B{r}=0,"100% SO",IF(B{r}=1,"100% MAR",IF(C{r}<0,"short-sells SO","")))'
                            f'&IF(I{r}=MIN($I${PB_FIRST}:$I${PB_LAST}),"  <- lowest σ in grid","")'
@@ -608,6 +623,11 @@ def sheet_sources(wb, downloaded_long: str):
          "press/preanre/2026/R_20261207_1.pdf (used for the risk-free rate in parts c and f).", False),
         ("", False),
         ("Note on the adjusted close", True),
+        (("Price precision: the adjusted closes are used to 2 decimal places, exactly as displayed on the Yahoo "
+          "Finance Historical Data page, so that anyone copying the page reproduces every figure. Using Yahoo's "
+          "unrounded values changes the results only from about the 5th significant figure (e.g. SO monthly mean "
+          "1.1726% instead of 1.1724%).") if PRICE_DP == 2 else
+         "Price precision: Yahoo's unrounded adjusted closes are used.", False),
         ("Yahoo's 'Adj Close' adjusts past prices for dividends (as if reinvested on the ex-dividend date) and for "
          "splits, so P(t)/P(t-1) - 1 is the total monthly return. The plain 'Close' column is not used. The prices "
          f"were retrieved on {downloaded_long} from Yahoo Finance's chart service, which serves the same Adj Close "
@@ -738,6 +758,11 @@ def pct(x, dp=4):
     return f"{x * 100:.{dp}f}%"
 
 
+def pp(x):
+    """price as used in the calculation"""
+    return f"{x:.{PRICE_DP if PRICE_DP is not None else 6}f}"
+
+
 def working_lines_part_a(py: dict, mar: pd.DataFrame, so: pd.DataFrame, downloaded_long: str) -> str:
     n = py["n_returns"]
     k = MONTHS_PER_YEAR
@@ -746,18 +771,18 @@ def working_lines_part_a(py: dict, mar: pd.DataFrame, so: pd.DataFrame, download
     L.append("PART A - WORKING")
     L.append("=" * 70)
     L.append(f"Data: {py['n_prices1']} monthly adjusted closing prices per stock, November 2021 to November 2026 "
-             f"(Yahoo Finance, Frequency = Monthly, Adj Close; accessed {downloaded_long}), giving {n} monthly "
+             f"(Yahoo Finance, Frequency = Monthly, Adj Close{PRICE_NOTE}; accessed {downloaded_long}), giving {n} monthly "
              f"returns from December 2021 to November 2026.")
     L.append("")
     L.append("Step 1 - Monthly adjusted closing prices")
-    L.append(f"MAR: Nov 2021 = ${py['first_p1']:.6f}; Dec 2021 = ${py['p1_dec21']:.6f}; Nov 2026 = ${py['last_p1']:.6f}.")
-    L.append(f"SO:  Nov 2021 = ${py['first_p2']:.6f}; Dec 2021 = ${py['p2_dec21']:.6f}; Nov 2026 = ${py['last_p2']:.6f}.")
+    L.append(f"MAR: Nov 2021 = ${pp(py['first_p1'])}; Dec 2021 = ${pp(py['p1_dec21'])}; Nov 2026 = ${pp(py['last_p1'])}.")
+    L.append(f"SO:  Nov 2021 = ${pp(py['first_p2'])}; Dec 2021 = ${pp(py['p2_dec21'])}; Nov 2026 = ${pp(py['last_p2'])}.")
     L.append("(Full table of 61 prices per stock in the Appendix.)")
     L.append("")
     L.append("Step 2 - Monthly returns: r(t) = P(t) / P(t-1) - 1")
     L.append(f"Worked example, December 2021:")
-    L.append(f"MAR: r = {py['p1_dec21']:.6f} / {py['first_p1']:.6f} - 1 = {pct(py['r1_first'])}")
-    L.append(f"SO:  r = {py['p2_dec21']:.6f} / {py['first_p2']:.6f} - 1 = {pct(py['r2_first'])}")
+    L.append(f"MAR: r = {pp(py['p1_dec21'])} / {pp(py['first_p1'])} - 1 = {pct(py['r1_first'])}")
+    L.append(f"SO:  r = {pp(py['p2_dec21'])} / {pp(py['first_p2'])} - 1 = {pct(py['r2_first'])}")
     L.append(f"The same calculation gives {n} monthly returns for each stock.")
     L.append("")
     L.append(f"Step 3 - Average monthly return = Σr / {n}")
@@ -860,7 +885,7 @@ def figure_part_b(py: dict, pb: dict, path: Path):
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     ax.legend(loc="upper left", frameon=False, fontsize=8)
-    fig.text(0.01, 0.01, "Source: Yahoo Finance monthly adjusted closes, Nov 2021 to Nov 2026 (60 returns); "
+    fig.text(0.01, 0.01, f"Source: Yahoo Finance monthly adjusted closes (2 dp), Nov 2021 to Nov 2026 (60 returns); "
                          "w1 = weight in MAR, w2 = 1 - w1.", fontsize=7, color=INK2)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(path, dpi=300)
@@ -951,8 +976,13 @@ def main():
     ap.add_argument("--downloaded", default=date.today().isoformat(), help="date the prices were downloaded, YYYY-MM-DD")
     ap.add_argument("--recalc-script", type=Path, default=RECALC_DEFAULT)
     ap.add_argument("--out-dir", type=Path, default=HERE, help="folder for the workbook and text outputs")
+    ap.add_argument("--price-decimals", default="2",
+                    help="round Adj Close to this many decimals (2 = as shown on the Yahoo page) or 'full'")
     args = ap.parse_args()
-    global WORKBOOK
+    global WORKBOOK, PRICE_DP, FMT_PRICE, PRICE_NOTE
+    PRICE_DP = None if args.price_decimals == "full" else int(args.price_decimals)
+    FMT_PRICE = "0.000000" if PRICE_DP is None else ("0." + "0" * PRICE_DP if PRICE_DP > 0 else "0")
+    PRICE_NOTE = "" if PRICE_DP is None else f", to {PRICE_DP} decimal places as displayed on the Historical Data page"
     out = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
     WORKBOOK = out / WORKBOOK.name
@@ -990,6 +1020,12 @@ def main():
     for key, val, ref, diff, status in exp:
         print(f"  {key:10s} computed={val:.8f} brief={ref:.8f} diff={diff:+.2e} {status}")
 
+    if PRICE_DP == 2:
+        worst_g = max(abs(py[k] - v) for k, v in GROUP_A.items())
+        print(f"\nPART A vs GROUP TABLE (2-dp prices): largest difference {worst_g:.1e} "
+              f"({'MATCH' if worst_g < 1e-9 else 'DIFFERENT'})")
+    else:
+        worst_g = None
     pb = compute_part_b(py)
     worst_b, n_b, flags_b = compare_part_b(pb)
     print("\nPART B: EXCEL vs PYTHON")
@@ -1007,7 +1043,10 @@ def main():
 
     summary = ["# Results summary vs brief section 7", "",
                f"Data: Yahoo Finance monthly Adj Close (chart API, the series shown on the Historical Data page), "
-               f"downloaded {downloaded_long}; raw responses kept in data/raw/. Tolerance per brief: ±0.0001.", "",
+               f"downloaded {downloaded_long}; raw responses kept in data/raw/. Prices used"
+               f"{PRICE_NOTE or ' at full precision'}. Tolerance per brief: ±0.0001.", "",
+               (f"Group's own Part A table (shared 9 Dec 2026): reproduced, largest difference {worst_g:.1e}."
+                if worst_g is not None else "Group's Part A table: not compared (prices not rounded to 2 dp)."), "",
                "## Part a", "",
                "| Item | Computed | Brief | Difference | Status |", "|---|---|---|---|---|"]
     for key, val, ref, diff, status in exp:
