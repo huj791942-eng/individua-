@@ -26,7 +26,7 @@ Group's own Part A table (shared 9 Dec 2026): reproduced, largest difference 4.8
 | both_fell | 8.00000000 | 8.00000000 | +0.00e+00 | OK |
 
 Largest Excel-vs-Python difference across 36 cells: 3.77e-15 (pass, limit 1e-10).
-Recalculation: 1078 formulas, 0 errors.
+Recalculation: 1081 formulas, 0 errors.
 Workbook checks: OK: 61 prices and 60 returns per stock; by-hand = Excel functions: YES.
 
 ## Part b
@@ -45,7 +45,9 @@ Excel vs Python, 251 cells of the 31-row table: largest difference 5.00e-16. Two
 
 ## Parts c and d
 
-rf = 4.361% (13-week T-bill investment rate). Re-derived from the auction price 98.924431: investment rate 4.3610%, discount rate 4.2550% (91 days).
+rf = 4.249%: the 13-week T-bill daily secondary-market rate at the end of the sample (Yahoo ^IRX close 2026-11-30, the date of the last monthly price; 4.147% on a discount basis), converted to an annual yield (4.2491%) and rounded to 3 dp. The same conversion turns the 7 Dec 2026 auction's high rate of 4.255% into 4.3610%, the published investment rate 4.361%.
+
+The brief's section 7 figures use rf = 4.361% (the auction rate), so the table below recomputes parts c-d at that rf to check the formulas against the brief. Results at the rf actually used: ORP w1 56.35%, E 20.44%, σ 17.59%, Sharpe 0.9202; MVP w1 31.77% (independent of rf).
 
 | Item | Computed | Brief | Difference | Status |
 |---|---|---|---|---|
@@ -64,6 +66,6 @@ rf = 4.361% (13-week T-bill investment rate). Re-derived from the auction price 
 
 The brief's figures come from unrounded prices; this build uses the 2-dp prices of the group's Part A, which moves the weights by about 0.01 percentage point.
 
-Excel vs Python: 119 cells on 'Part c-d' (largest difference 5.55e-16) and 119 cells in Part_C_D_ORP_MVP.xlsx (largest difference 7.77e-16); 229 formulas, 0 errors in the stand-alone file.
+Excel vs Python: 122 cells on 'Part c-d' (largest difference 4.26e-14) and 122 cells in Part_C_D_ORP_MVP.xlsx (largest difference 4.26e-14); 232 formulas, 0 errors in the stand-alone file.
 Independent routes for the weights: matrix solutions Σ⁻¹(μ − rf) and Σ⁻¹1 agree to 0.0e+00; a numerical search for the highest Sharpe ratio and lowest σ agrees to 1.0e-08.
 Workbook checks: flag_cov = Match: same covariance, flag_rates = Yes, flag_orp = Yes, flag_mvp = Yes, flag_grid_orp = Yes, flag_grid_mvp = Yes.

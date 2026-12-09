@@ -90,15 +90,29 @@ EXPECTED_B = {
     "sd_50_rho1": (0.2219, 4),
 }
 
-# Risk-free rate for parts c and f (brief section 5): the latest 13-week US Treasury bill auction before the
-# analysis date. Published figures, typed as inputs; the workbook re-derives both rates from the price as a check.
-RF_BILL = {
-    "security": "US Treasury bill, 13-week, CUSIP 912797WK9",
-    "auction": date(2026, 12, 7), "issue": date(2026, 12, 10), "maturity": date(2027, 3, 11),
-    "price": 98.924431, "discount_rate": 0.04255, "investment_rate": 0.04361,
+# Risk-free rate for parts c and f: the group chose the daily secondary-market rate on the 13-week US Treasury
+# bill on 30 Nov 2026, the end of the sample (the Nov 2026 monthly prices are the 30 Nov closes), taken from Yahoo Finance ('13 Week Treasury Bill', ^IRX, daily close) and read from the saved raw
+# response. The quote is a discount rate (% of face value, 360-day year); it is converted to an annual yield on the
+# price paid (365-day year) so that it is comparable with the annualised returns of part a.
+RF_DAILY = {
+    "raw": HERE / "data" / "raw" / "IRX_yahoo_chart_1d.json",
+    "date": date(2026, 11, 30),    # last trading day of the sample: the Nov 2026 monthly prices are 30 Nov closes
+    "days": 91,                    # 13-week bill
+    "name": "Yahoo Finance: 13 Week Treasury Bill (^IRX), daily close",
+    "url": "https://finance.yahoo.com/quote/%5EIRX/history/",
+}
+# Official 13-week auction of 7 Dec 2026 (results PDF checked by the group): used only to check the conversion.
+RF_AUCTION = {
+    "cusip": "912797WK9", "auction": date(2026, 12, 7), "high_rate": 0.04255, "investment_rate": 0.04361,
     "url": "https://www.treasurydirect.gov/instit/annceresult/press/preanre/2026/R_20261207_1.pdf",
 }
-RF_SENS = [0.03, 0.04255, 0.04361, 0.05]          # appendix: ORP weight at other risk-free rates
+RF_BRIEF = 0.04361                 # rf used by the brief's section 7 figures (the auction rate)
+# appendix: ORP weight at other risk-free rates; "used" = the rf above, "quote" = the raw ^IRX quote
+RF_SENS = [("Round number", 0.03),
+           ("^IRX quote used directly (wrong: a discount rate, not a yield)", "quote"),
+           ("Daily rate converted to a yield (used above)", "used"),
+           ("Auction investment rate, 7 Dec 2026", 0.04361),
+           ("Round number", 0.05)]
 N_IOS = 21                                         # parts c-d table: w1 = 0% to 100%, as in the group's Part B
 
 # Expected part c-d results from the brief, section 7 (computed there from unrounded prices).
@@ -306,15 +320,35 @@ def _golden_min(f, lo, hi, tol=1e-12):
     return (a + b) / 2
 
 
-def compute_part_cd(py: dict) -> dict:
-    """Part c (risk-free rate, ORP) and part d (MVP) by the brief's formulas, plus independent routes:
-    the matrix solutions Σ⁻¹(μ - rf) and Σ⁻¹1, and a numerical search for the highest Sharpe / lowest σ."""
+def load_rf_quote(path: Path, day: date) -> float:
+    """Daily close of Yahoo's ^IRX on `day`, from the saved chart response (3 dp, as shown on Yahoo)."""
+    res = json.loads(path.read_text())["chart"]["result"][0]
+    off = res["meta"].get("gmtoffset", 0)
+    for t, c in zip(res["timestamp"], res["indicators"]["quote"][0]["close"]):
+        if datetime.utcfromtimestamp(t + off).date() == day and c is not None:
+            return round(c, 3) / 100
+    raise SystemExit(f"no ^IRX close for {day} in {path}")
+
+
+def rf_from_quote(d: float, t: int) -> tuple[float, float, float]:
+    """discount-rate quote d -> (price per $100, exact annual yield, yield rounded to 3 dp in %)."""
+    P = 100 * (1 - d * t / 360)
+    y = (100 - P) / P * 365 / t
+    return P, y, round(y, 5)
+
+
+def compute_part_cd(py: dict, d: float, rf_override: float | None = None) -> dict:
+    """Part c (risk-free rate, ORP) and part d (MVP) by the study guide's formulas, plus independent routes:
+    the matrix solutions Σ⁻¹(μ - rf) and Σ⁻¹1, and a numerical search for the highest Sharpe / lowest σ.
+    d is the ^IRX discount-rate quote; rf_override replaces rf (used to compare with the brief)."""
     E1, E2, s1, s2, rho = py["ann_mean1"], py["ann_mean2"], py["ann_sd1"], py["ann_sd2"], py["rho"]
     v1, v2, cov = s1 ** 2, s2 ** 2, rho * s1 * s2
-    b = RF_BILL
-    days = (b["maturity"] - b["issue"]).days
-    P = b["price"]
-    rf = b["investment_rate"]
+    days = RF_DAILY["days"]
+    P, rf_exact, rf = rf_from_quote(d, days)
+    h = RF_AUCTION["high_rate"]
+    auction_check = 365 * h / (360 - h * days)
+    if rf_override is not None:
+        rf = rf_override
 
     def port(w):
         return w * E1 + (1 - w) * E2, math.sqrt(w * w * v1 + (1 - w) ** 2 * v2 + 2 * w * (1 - w) * cov)
@@ -323,8 +357,8 @@ def compute_part_cd(py: dict) -> dict:
         e, s = port(w)
         return (e - rf) / s
 
-    out = {"v1": v1, "v2": v2, "cov": cov, "cov_a": py["cov_a"], "days": days, "price": P,
-           "disc_from_price": (100 - P) / 100 * 360 / days, "inv_from_price": (100 - P) / P * 365 / days, "rf": rf}
+    out = {"v1": v1, "v2": v2, "cov": cov, "cov_a": py["cov_a"], "days": days, "rf_d": d, "rf_price": P,
+           "rf_exact": rf_exact, "auction_check": auction_check, "rf": rf}
     x1, x2 = E1 - rf, E2 - rf
     t1, t2, t3, t4 = x1 * v2, x2 * cov, x2 * v1, (x1 + x2) * cov
     w1 = (t1 - t2) / (t1 + t3 - t4)
@@ -340,7 +374,8 @@ def compute_part_cd(py: dict) -> dict:
     Em, sm = port(m1)
     out.update(mvp_num=mn, mvp_den=md, mvp_w1=m1, mvp_w2=1 - m1, mvp_E=Em, mvp_sd=sm, mvp_sharpe=(Em - rf) / sm,
                mvp_sd_lo=port(m1 - 0.001)[1], mvp_sd_hi=port(m1 + 0.001)[1])
-    for i, r in enumerate(RF_SENS):
+    for i, (_, r) in enumerate(RF_SENS):
+        r = rf if r == "used" else d if r == "quote" else r
         out[f"sens_rf_{i}"] = r
         out[f"sens_w1_{i}"] = _orp_w1(E1, E2, v1, v2, cov, r)
         out[f"sens_w2_{i}"] = 1 - out[f"sens_w1_{i}"]
@@ -772,33 +807,36 @@ def sheet_part_cd(wb, title: str, inputs: dict, linked: bool) -> dict:
     ref["flag_cov"] = "D13"
 
     # ---------------------------------------------------------------- part c step 1: rf
-    b = RF_BILL
-    head(15, "Part c, step 1: risk-free rate (latest 13-week US Treasury bill)")
-    line(16, None, "Security", b["security"], None, None, F_INPUT)
-    line(17, None, "Auction date", b["auction"], "d mmm yyyy", None, F_INPUT)
-    line(18, None, "Issue date", b["issue"], "d mmm yyyy", None, F_INPUT)
-    line(19, None, "Maturity date", b["maturity"], "d mmm yyyy", None, F_INPUT)
-    days = line(20, "days", "Days to maturity = maturity date − issue date", "=C19-C18", FMT_INT,
-                tx("= ", ("C19", "d mmm yyyy"), " − ", ("C18", "d mmm yyyy"), " = ", ("C20", "0"), " days"))
-    price = line(21, "price", "Auction price (P) per $100 face value", b["price"], "0.000000", None, F_INPUT)
-    line(22, None, "High rate (a discount rate on face value), as published", b["discount_rate"], "0.000%", None,
-         F_INPUT)
-    line(23, None, "Investment rate (equivalent coupon-issue yield), as published", b["investment_rate"], "0.000%",
-         "<- used as rf: an annual yield on the price paid (365-day year), comparable with annual returns",
-         F_INPUT, FILL_INPUT)
-    line(24, "disc_from_price", "Check: discount rate = (100 − P) / 100 x 360 / days",
-         f"=(100-{price})/100*360/{days}", "0.0000%",
-         tx("= (100 − ", (price, "0.000000"), ") / 100 x 360 / ", (days, "0"), " = ", ("C24", "0.000%")))
-    line(25, "inv_from_price", "Check: investment rate = (100 − P) / P x 365 / days",
-         f"=(100-{price})/{price}*365/{days}", "0.0000%",
-         tx("= (100 − ", (price, "0.000000"), ") / ", (price, "0.000000"), " x 365 / ", (days, "0"), " = ",
-            ("C25", "0.000%")))
-    _set(ws, "B26", "Both published rates reproduced from the price?")
-    _set(ws, "C26", '=IF(AND(ABS(C24-C22)<0.000005,ABS(C25-C23)<0.000005),"Yes","CHECK")', F_BOLD, align=CENTER)
+    a_ = RF_AUCTION
+    head(15, "Part c, step 1: risk-free rate (13-week US Treasury bill, daily secondary-market rate)")
+    line(16, None, "Source", RF_DAILY["name"], None, None, F_INPUT)
+    line(17, None, "Date of the rate (end of the sample: the date of the last monthly price in part a)",
+         RF_DAILY["date"], "d mmm yyyy", None, F_INPUT)
+    days = line(18, "days", "Maturity: 13 weeks, t = days to maturity", RF_DAILY["days"], FMT_INT, None, F_INPUT)
+    dq = line(19, None, "Quoted rate d (a discount rate: % of face value, 360-day year)", inputs["rf_d"], "0.000%",
+              "<- typed from the ^IRX daily close; converted below into an annual yield on the price paid",
+              F_INPUT, FILL_INPUT)
+    pr = line(20, "rf_price", "Price per $100 implied by the quote: P = 100 x (1 − d x t / 360)",
+              f"=100*(1-{dq}*{days}/360)", "0.000000",
+              tx("= 100 x (1 − ", (dq, "0.00000"), " x ", (days, "0"), " / 360) = ", ("C20", "0.000000")))
+    line(21, "rf_exact", "Annual yield on the price paid = (100 − P) / P x 365 / t", f"=(100-{pr})/{pr}*365/{days}",
+         "0.0000%", tx("= (100 − ", (pr, "0.000000"), ") / ", (pr, "0.000000"), " x 365 / ", (days, "0"), " = ",
+                       ("C21", "0.0000%")))
+    _set(ws, "B22", f"Check of the conversion with the official 13-week auction of {a_['auction']:%-d %b %Y} "
+                    f"(TreasuryDirect, CUSIP {a_['cusip']}):", F_NOTE, border=False)
+    hq = line(23, None, "Auction high rate (a discount rate), as published", a_["high_rate"], "0.000%", None, F_INPUT)
+    line(24, "auction_check", "Same conversion: 365 x d / (360 − d x t)", f"=365*{hq}/(360-{hq}*{days})", "0.0000%",
+         tx("= 365 x ", (hq, "0.00000"), " / (360 − ", (hq, "0.00000"), " x ", (days, "0"), ") = ",
+            ("C24", "0.000%")))
+    line(25, None, "Investment rate published for that auction", a_["investment_rate"], "0.000%", None, F_INPUT)
+    _set(ws, "B26", "Conversion reproduces the published investment rate?")
+    _set(ws, "C26", '=IF(ABS(C24-C25)<0.000005,"Yes","CHECK")', F_BOLD, align=CENTER)
     ref["flag_rates"] = "C26"
-    rf = line(27, "rf", "rf used in parts c to f", "=C23", "0.000%", None, F_BOLD, FILL_KEY)
-    ws["B28"] = (f"Source: U.S. Department of the Treasury, Bureau of the Fiscal Service (2026) Treasury auction "
-                 f"results, 13-week bill auctioned 7 December 2026. {b['url']}")
+    rf = line(27, "rf", "rf used in parts c to f = the yield rounded to 3 dp (the precision of the quote)",
+              "=ROUND(C21,5)", "0.000%", None, F_BOLD, FILL_KEY)
+    ws["B28"] = (f"Sources: Yahoo Finance (2026) 13 Week Treasury Bill (^IRX), {RF_DAILY['url']}; conversion check: "
+                 f"U.S. Department of the Treasury, Bureau of the Fiscal Service (2026) Treasury auction results, "
+                 f"{a_['url']}")
     ws["B28"].font = F_NOTE
 
     # ---------------------------------------------------------------- part c step 2: ORP weights
@@ -890,12 +928,11 @@ def sheet_part_cd(wb, title: str, inputs: dict, linked: bool) -> dict:
     _set(ws, "B70", "Appendix: ORP weight at other risk-free rates", F_BOLD, fill=FILL_HEAD)
     for col, h in zip("CDE", ["rf", "w1 (MAR)", "w2 (SO)"]):
         _set(ws, f"{col}70", h, F_BOLD, fill=FILL_HEAD, align=CENTER)
-    labels = ["Round number", "Discount rate of the same bill", "Investment rate (used above)", "Round number"]
-    for i, (r_, lab) in enumerate(zip(RF_SENS, labels)):
+    for i, (lab, r_) in enumerate(RF_SENS):
         r = 71 + i
         _set(ws, f"B{r}", lab)
-        if abs(r_ - b["investment_rate"]) < 1e-12:
-            _set(ws, f"C{r}", f"={rf}", fmt="0.000%")
+        if r_ in ("used", "quote"):
+            _set(ws, f"C{r}", f"={rf if r_ == 'used' else dq}", fmt="0.000%")
         else:
             _set(ws, f"C{r}", r_, F_INPUT, "0.000%", FILL_INPUT)
         y1, y2 = f"({E1}-C{r})", f"({E2}-C{r})"
@@ -1014,9 +1051,12 @@ def sheet_sources(wb, downloaded_long: str):
          f"https://finance.yahoo.com/quote/MAR/history/ (Accessed: {downloaded_long}).", False),
         (f"Yahoo Finance (2026) The Southern Company (SO) historical prices, monthly. Available at: "
          f"https://finance.yahoo.com/quote/SO/history/ (Accessed: {downloaded_long}).", False),
+        (f"Yahoo Finance (2026) 13 Week Treasury Bill (^IRX): historical data, daily. Available at: "
+         f"{RF_DAILY['url']} (Accessed: {downloaded_long}). Used for the risk-free rate in parts c and f.", False),
         ("U.S. Department of the Treasury, Bureau of the Fiscal Service (2026) Treasury auction results: 13-week bill, "
-         "CUSIP 912797WK9, auctioned 7 December 2026. Available at: https://www.treasurydirect.gov/instit/annceresult/"
-         "press/preanre/2026/R_20261207_1.pdf (used for the risk-free rate in parts c and f).", False),
+         "CUSIP 912797WK9, 7 December 2026. Available at: https://www.treasurydirect.gov/instit/annceresult/"
+         f"press/preanre/2026/R_20261207_1.pdf (Accessed: {downloaded_long}). Used to check the rate conversion.",
+         False),
         ("", False),
         ("Note on the adjusted close", True),
         (("Price precision: the adjusted closes are used to 2 decimal places, exactly as displayed on the Yahoo "
@@ -1042,8 +1082,11 @@ def sheet_sources(wb, downloaded_long: str):
          False),
         ("5. Portfolio weights are rebalanced monthly; weights above 100% in MAR mean short-selling SO "
          "(parts b to f).", False),
-        ("6. Risk-free rate (parts c and f): 13-week T-bill investment rate 4.361% (equivalent coupon-issue yield), kept in "
-         "one input cell.", False),
+        (f"6. Risk-free rate (parts c and f): the daily secondary-market rate on the 13-week US Treasury bill at the "
+         f"end of the sample period (Yahoo Finance ^IRX close, {RF_DAILY['date']:%-d %B %Y}, the date of the last "
+         f"monthly price used), quoted as a discount rate and converted into "
+         f"an annual yield on the price paid, 365 x d / (360 − d x 91), rounded to 3 decimal places; the quote is "
+         f"kept in one input cell.", False),
         ("", False),
         ("Colour code", True),
         ("Blue text = typed input data; black = formulas; green = links to another sheet; "
@@ -1070,13 +1113,13 @@ def _print_setup(wb):
         ws.sheet_properties.pageSetUpPr.fitToPage = True
 
 
-def build_workbook(mar, so, downloaded_long) -> dict:
+def build_workbook(mar, so, downloaded_long, rf_d: float) -> dict:
     wb = Workbook()
     wb.remove(wb.active)
     sheet_prices(wb, mar, so, downloaded_long)
     sheet_part_a(wb)
     sheet_part_b(wb)
-    ref_cd = sheet_part_cd(wb, PCD_MAIN, PCD_LINKS, linked=True)
+    ref_cd = sheet_part_cd(wb, PCD_MAIN, {**PCD_LINKS, "rf_d": rf_d}, linked=True)
     sheet_sources(wb, downloaded_long)
     _print_setup(wb)
     wb.active = 1
@@ -1087,12 +1130,12 @@ def build_workbook(mar, so, downloaded_long) -> dict:
 PCD_ALONE_SHEET = "Part C and D"
 
 
-def build_part_cd_workbook(py: dict, path: Path, downloaded_long: str) -> dict:
+def build_part_cd_workbook(py: dict, path: Path, downloaded_long: str, rf_d: float) -> dict:
     """Stand-alone file for parts c and d: the five Part A results typed in (blue), everything else formulas."""
     wb = Workbook()
     wb.remove(wb.active)
     typed = {"E1": py["ann_mean1"], "E2": py["ann_mean2"], "s1": py["ann_sd1"], "s2": py["ann_sd2"],
-             "rho": py["rho"], "cov_a": py["cov_a"]}
+             "rho": py["rho"], "cov_a": py["cov_a"], "rf_d": rf_d}
     ref = sheet_part_cd(wb, PCD_ALONE_SHEET, typed, linked=False)
     sheet_sources(wb, downloaded_long)
     _print_setup(wb)
@@ -1477,8 +1520,9 @@ def figure_part_cd(py: dict, cd: dict, path: Path):
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     ax.legend(loc="lower right", frameon=False, fontsize=8)
-    fig.text(0.01, 0.01, "Points are labelled (standard deviation, expected return). rf = 4.361% (13-week US T-bill, "
-                         "auctioned 7 Dec 2026).\nData: Yahoo Finance monthly Adj Close (2 dp), Nov 2021 to Nov 2026, "
+    fig.text(0.01, 0.01, f"Points are labelled (standard deviation, expected return). rf = {cd['rf']:.3%} (13-week US "
+                         f"T-bill, daily rate {RF_DAILY['date']:%-d %b %Y}, Yahoo Finance ^IRX, converted to a yield)."
+                         "\nData: Yahoo Finance monthly Adj Close (2 dp), Nov 2021 to Nov 2026, "
                          "60 monthly returns; w1 = weight in MAR, w2 = 1 − w1.", fontsize=6.5, color=INK2)
     fig.tight_layout(rect=(0, 0.05, 1, 1))
     fig.savefig(path, dpi=300)
@@ -1498,10 +1542,9 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
         assert got == shown, f"part c/d working '{what}': hand check gives {got}, printed {shown}"
         return shown
 
-    b = RF_BILL
     E1, E2, s1, s2, rho = py["ann_mean1"], py["ann_mean2"], py["ann_sd1"], py["ann_sd2"], py["rho"]
     rf = cd["rf"]
-    rfp = f(rf * 100, 3)                                           # "4.361"
+    rfp = f(rf * 100, 3)                                           # rf in % to 3 dp
     e1p, e2p = f(E1 * 100, 8), f(E2 * 100, 8)                      # % with 8 dp, as in the Part A table
     v1, v2, cov = f(cd["v1"], 10), f(cd["v2"], 10), f(cd["cov"], 10)
     rho_s, s1_s, s2_s = f(rho, 12), f(s1, 10), f(s2, 10)
@@ -1518,8 +1561,8 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
     xs = str(Dm(x1) + Dm(x2))         # exact sum of the two printed figures (what a reader adds by hand)
     t4 = same(Dm(xs) * Dm(cov), 8, f(cd["t4"], 8), "t4")
     den = same(Dm(t1) + Dm(t3) - Dm(t4), 8, f(cd["orp_den"], 8), "den")
-    w1 = same(Dm(num) / Dm(den), 6, f(cd["orp_w1"], 6), "w1")
-    w2 = same(1 - Dm(w1), 6, f(cd["orp_w2"], 6), "w2")
+    w1 = same(Dm(num) / Dm(den), 4, f(cd["orp_w1"], 4), "w1")       # 4 dp = the 2-dp percentage reported
+    w2 = same(1 - Dm(w1), 4, f(cd["orp_w2"], 4), "w2")
     W1, W2 = f(cd["orp_w1"], 8), f(cd["orp_w2"], 8)
     p1 = same(Dm(W1) * Dm(e1p), 6, f(cd["orp_w1"] * E1 * 100, 6), "w1 E1")   # 6 dp so the sum re-adds
     p2 = same(Dm(W2) * Dm(e2p), 6, f(cd["orp_w2"] * E2 * 100, 6), "w2 E2")
@@ -1535,31 +1578,36 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
     x1s, x2s = f(cd["x1"] * 100, 4), f(cd["x2"] * 100, 4)
     sh1 = same(Dm(x1s) / Dm(sd1p), 4, f(cd["sharpe1"], 4), "Sharpe MAR")
     sh2 = same(Dm(x2s) / Dm(sd2p), 4, f(cd["sharpe2"], 4), "Sharpe SO")
-    P = f(b["price"], 6)
     days = cd["days"]
-    inv = same((100 - Dm(P)) / Dm(P) * 365 / days * 100, 3, rfp, "investment rate")
-    disc = same((100 - Dm(P)) / 100 * 360 / days * 100, 3, f(b["discount_rate"] * 100, 3), "discount rate")
+    dq, dd = f(cd["rf_d"] * 100, 3), f(cd["rf_d"], 5)             # quote in % and as a decimal
+    Pq = same(100 * (1 - Dm(dd) * days / 360), 6, f(cd["rf_price"], 6), "price from quote")
+    rf4 = same((100 - Dm(Pq)) / Dm(Pq) * 365 / days * 100, 4, f(cd["rf_exact"] * 100, 4), "yield from price")
+    same(Dm(rf4), 3, rfp, "rf rounded to 3 dp")
+    hp = f(RF_AUCTION["high_rate"], 5)
+    chk = same(365 * Dm(hp) / (360 - Dm(hp) * days) * 100, 3, f(RF_AUCTION["investment_rate"] * 100, 3),
+               "auction conversion check")
     mn = same(Dm(v2) - Dm(cov), 8, f(cd["mvp_num"], 8), "mvp num")
     md = same(Dm(v1) + Dm(v2) - 2 * Dm(cov), 8, f(cd["mvp_den"], 8), "mvp den")
-    m1 = same(Dm(mn) / Dm(md), 6, f(cd["mvp_w1"], 6), "mvp w1")
-    m2 = same(1 - Dm(m1), 6, f(cd["mvp_w2"], 6), "mvp w2")
+    m1 = same(Dm(mn) / Dm(md), 4, f(cd["mvp_w1"], 4), "mvp w1")
+    m2 = same(1 - Dm(m1), 4, f(cd["mvp_w2"], 4), "mvp w2")
     pc = lambda x: f"{x:.2%}"
 
     ORP_F = ("w1 = {[E(r1) − rf] x σ2² − [E(r2) − rf] x ρ12σ1σ2} / {[E(r1) − rf] x σ2² + [E(r2) − rf] x σ1² − "
              "[E(r1) − rf + E(r2) − rf]ρ12σ1σ2},   w2 = 1 − w1")
     MVP_F = "w1 = (σ2² − ρ12σ1σ2) / (σ1² + σ2² − 2ρ12σ1σ2),   w2 = 1 − w1"
-    cite = "U.S. Department of the Treasury, Bureau of the Fiscal Service, 2026"
+    cite = "Yahoo Finance, 2026"
 
     # ---------------------------------------------------------------- report text (counts towards the word limit)
     L = ["", "PART C - WORKING (report text)", "=" * 70]
     L.append("Risk-free rate")
-    L.append(f"Both stocks are listed in the United States, so the risk-free rate is proxied by the yield on the latest "
-             f"13-week US Treasury bill, a short-term government security with negligible default risk ({cite}). "
-             f"The bill (CUSIP 912797WK9) was auctioned on {b['auction']:%-d %B %Y}, issued on {b['issue']:%-d %B %Y} "
-             f"and matures on {b['maturity']:%-d %B %Y} ({days} days). Its investment rate of {rfp}% (the equivalent "
-             f"coupon-issue yield) is used as rf: unlike the {disc}% high rate, which is a discount on face value, "
-             f"it is an annual yield on the price paid (${P} per $100), on a 365-day basis, so it is comparable "
-             f"with the annualised returns in part a.")
+    L.append(f"Both stocks are listed in the United States, so the risk-free rate is proxied by the daily "
+             f"secondary-market rate on the 13-week (91-day) US Treasury bill, a short-term government security with "
+             f"negligible default risk. It is taken on {RF_DAILY['date']:%-d %B %Y}, the end of the sample period and "
+             f"the date of the last monthly price used in part a, when the 13-week bill was quoted at {dq}% ({cite}). This quote is a discount rate (a percentage of "
+             f"face value on a 360-day year), so it is converted into an annual yield on the price paid, on a "
+             f"365-day basis, to make it comparable with the annualised returns in part a:")
+    L.append(f"P = 100 x (1 − d x t / 360) = 100 x (1 − {dd} x {days} / 360) = {Pq} per $100")
+    L.append(f"rf = (100 − P) / P x 365 / t = (100 − {Pq}) / {Pq} x 365 / {days} = {rf4}% ≈ {rfp}%")
     L.append("")
     L.append("Weights of the optimal risky portfolio (ORP), stock 1 = MAR, stock 2 = SO")
     L.append(ORP_F)
@@ -1578,7 +1626,7 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
              f"proportionally more than it reduces excess return.")
     L.append("")
     L.append("Calculation of the expected return and standard deviation of this optimal risky portfolio (ORP)")
-    L.append(f"Using the weights above (w1 = {W1}, w2 = {W2}):")
+    L.append(f"Using the weights above, kept to 8 decimal places (w1 = {W1}, w2 = {W2}):")
     L.append(f"E(rORP) = w1 x E(r1) + w2 x E(r2) = {W1} x {e1p}% + {W2} x {e2p}% = {p1}% + {p2}% = {Ep}%")
     L.append(f"σ²ORP = w1²σ1² + w2²σ2² + 2w1w2ρ12σ1σ2 = {W1}² x {v1} + {W2}² x {v2} + 2 x {W1} x {W2} x {cov}")
     L.append(f"      = {a} + {bb} + {c} = {var}")
@@ -1609,18 +1657,25 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
 
     # ---------------------------------------------------------------- appendix / supporting checks
     A = ["", "APPENDIX FOR PARTS C AND D (optional, supporting checks)", "=" * 70]
-    A.append(f"Reference list entry (Harvard): U.S. Department of the Treasury, Bureau of the Fiscal Service (2026) "
-             f"Treasury auction results: 13-week bill, CUSIP 912797WK9, auctioned 7 December 2026. Available at: "
-             f"{b['url']} (Accessed: {downloaded_long}).")
-    A.append(f"In-text citation: ({cite}).")
-    A.append("Both published rates follow from the auction price P:")
-    A.append(f"  investment rate = (100 − P) / P x 365 / days = (100 − {P}) / {P} x 365 / {days} = {inv}%")
-    A.append(f"  discount rate = (100 − P) / 100 x 360 / days = (100 − {P}) / 100 x 360 / {days} = {disc}%")
+    A.append("Reference list entries (Harvard):")
+    A.append(f"  Yahoo Finance (2026) 13 Week Treasury Bill (^IRX): historical data, daily. Available at: "
+             f"{RF_DAILY['url']} (Accessed: {downloaded_long}).")
+    A.append(f"  U.S. Department of the Treasury, Bureau of the Fiscal Service (2026) Treasury auction results: "
+             f"13-week bill, CUSIP {RF_AUCTION['cusip']}, 7 December 2026. Available at: {RF_AUCTION['url']} "
+             f"(Accessed: {downloaded_long}).")
+    A.append(f"In-text citation: ({cite}). If the reference list holds several Yahoo Finance 2026 entries (MAR, SO, "
+             f"^IRX), label them 2026a, 2026b and 2026c, in the order cited.")
+    A.append(f"Check of the conversion: the 13-week auction of 7 December 2026 (CUSIP {RF_AUCTION['cusip']}) had a high "
+             f"(discount) rate of {f(RF_AUCTION['high_rate'] * 100, 3)}%; the same conversion, 365 x {hp} / (360 − {hp} "
+             f"x {days}) = {chk}%, gives exactly the investment rate published by the Treasury (U.S. Department of "
+             f"the Treasury, Bureau of the Fiscal Service, 2026). This checks the formula only: the auction is a week "
+             f"after the end of the sample, and bill rates rose over that week.")
     A.append(f"Stand-alone Sharpe ratios: MAR = {x1s}% / {sd1p}% = {sh1};  SO = {x2s}% / {sd2p}% = {sh2}.")
     A.append(f"Grid check (part b table): highest Sharpe ratio of the 5% rows is at {cd['grid_max_sharpe_w1']:.0%} MAR "
              f"({cd['grid_max_sharpe']:.4f}), next to the ORP ({pc(cd['orp_w1'])}); lowest σ is at "
              f"{cd['grid_min_sd_w1']:.0%} MAR, next to the MVP ({pc(cd['mvp_w1'])}).")
-    sens = "; ".join(f"rf {cd[f'sens_rf_{i}']:.3%}: w1 = {cd[f'sens_w1_{i}']:.2%}" for i in range(len(RF_SENS)))
+    sens = "; ".join(f"{lab.split(' (')[0]} {cd[f'sens_rf_{i}']:.3%}: w1 = {cd[f'sens_w1_{i}']:.2%}"
+                     for i, (lab, _) in enumerate(RF_SENS))
     A.append(f"Sensitivity of the ORP weight to rf: {sens}.")
     A.append(f"For the graph (calculated in full in part e): E(rMVP) = {pc(cd['mvp_E'])}, σMVP = {pc(cd['mvp_sd'])}.")
     A.append(f"Word count of the report text above (parts c and d, including the numbers): {n_words}.")
@@ -1661,7 +1716,9 @@ def main():
     py = compute_part_a(mar["adj_close"].to_numpy(float), so["adj_close"].to_numpy(float))
     print(f"  numpy vs pandas/np.cov cross-check, max difference: {py['_lib_max_diff']:.2e}")
 
-    ref_cd = build_workbook(mar, so, downloaded_long)
+    rf_d = load_rf_quote(RF_DAILY["raw"], RF_DAILY["date"])
+    print(f"  risk-free quote: ^IRX close {RF_DAILY['date']} = {rf_d:.3%} (discount basis)")
+    ref_cd = build_workbook(mar, so, downloaded_long, rf_d)
     rc = recalc(args.recalc_script)
     print("\nRECALC", json.dumps(rc))
     if rc.get("status") != "success" or rc.get("total_errors", 1) != 0 or rc.get("not_computed"):
@@ -1698,10 +1755,11 @@ def main():
     figure_part_b(py, pb, out / "figure_part_b_ios.png")
 
     # ------------------------------------------------------------ parts c and d
-    cd = compute_part_cd(py)
+    cd = compute_part_cd(py, rf_d)
+    cd_brief = compute_part_cd(py, rf_d, rf_override=RF_BRIEF)    # same formulas at the brief's rf
     worst_cd, n_cd, flags_cd = compare_part_cd(cd, WORKBOOK, PCD_MAIN, ref_cd)
     alone = out / "Part_C_D_ORP_MVP.xlsx"
-    ref_alone = build_part_cd_workbook(py, alone, downloaded_long)
+    ref_alone = build_part_cd_workbook(py, alone, downloaded_long, rf_d)
     rc_alone = recalc(args.recalc_script, alone)
     if rc_alone.get("status") != "success" or rc_alone.get("total_errors", 1) != 0 or rc_alone.get("not_computed"):
         raise SystemExit(f"{alone.name} has formula errors or uncomputed formulas: {rc_alone}")
@@ -1720,8 +1778,9 @@ def main():
     if bad or max(worst_cd, worst_al) >= 1e-10 or max(cd["chk_orp_matrix"], cd["chk_mvp_matrix"]) >= 1e-10 \
             or max(cd["chk_orp_search"], cd["chk_mvp_search"]) >= 1e-6:
         raise SystemExit(f"parts c-d checks failed: {bad}")
-    exp_cd = compare_expected(cd, EXPECTED_CD)
-    print("PARTS C-D vs BRIEF SECTION 7")
+    exp_cd = compare_expected(cd_brief, EXPECTED_CD)
+    print(f"PARTS C-D vs BRIEF SECTION 7 (recomputed at the brief's rf {RF_BRIEF:.3%}; this build uses "
+          f"rf {cd['rf']:.3%})")
     for key, val, ref, diff, status in exp_cd:
         print(f"  {key:18s} computed={val:.6f} brief={ref:.6f} diff={diff:+.2e} {status}")
     figure_part_cd(py, cd, out / "figure_part_c_d_orp_mvp.png")
@@ -1752,9 +1811,15 @@ def main():
     summary += ["", f"Excel vs Python, {n_b} cells of the 31-row table: largest difference {worst_b:.2e}. "
                     f"Two-asset formula vs matrix form w'Σw: {pb['matrix_max_diff']:.2e}.", "",
                 "## Parts c and d", "",
-                f"rf = {cd['rf']:.3%} (13-week T-bill investment rate). Re-derived from the auction price "
-                f"{RF_BILL['price']}: investment rate {cd['inv_from_price']:.4%}, discount rate "
-                f"{cd['disc_from_price']:.4%} ({cd['days']} days).", "",
+                f"rf = {cd['rf']:.3%}: the 13-week T-bill daily secondary-market rate at the end of the sample "
+                f"(Yahoo ^IRX close {RF_DAILY['date']}, the date of the last monthly price; {cd['rf_d']:.3%} on a "
+                f"discount basis), converted to an annual yield "
+                f"({cd['rf_exact']:.4%}) and rounded to 3 dp. The same conversion turns the 7 Dec 2026 auction's "
+                f"high rate of 4.255% into {cd['auction_check']:.4%}, the published investment rate 4.361%.", "",
+                f"The brief's section 7 figures use rf = {RF_BRIEF:.3%} (the auction rate), so the table below "
+                f"recomputes parts c-d at that rf to check the formulas against the brief. Results at the rf "
+                f"actually used: ORP w1 {cd['orp_w1']:.2%}, E {cd['orp_E']:.2%}, σ {cd['orp_sd']:.2%}, Sharpe "
+                f"{cd['orp_sharpe']:.4f}; MVP w1 {cd['mvp_w1']:.2%} (independent of rf).", "",
                 "| Item | Computed | Brief | Difference | Status |", "|---|---|---|---|---|"]
     for key, val, ref, diff, status in exp_cd:
         summary.append(f"| {key} | {val:.6f} | {ref:.6f} | {diff:+.2e} | {status} |")
