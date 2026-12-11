@@ -14,7 +14,7 @@ const FONT = "Arial";
 const PAGE_W = 16838 - 2 * 1080;                       // A4 landscape, 0.75 inch margins: 14678 DXA
 
 // subscripts as in the report: w1, r1, rf, rORP, σ2, σ²MVP, ρ12 ...
-const SUB = /(?<![A-Za-z])(w|r|σ²?|ρ)(12|1|2|ORP|MVP|f)(?![A-Za-z0-9])/g;
+const SUB = /(?<![A-Za-z])(w|r|σ²?|ρ)(12|1|2|ORP|MVP|f)(?![A-VX-Za-vx-z0-9])/g; // a following w is allowed, for 2w1w2
 function runs(text, opts = {}) {
   const out = [];
   let last = 0;

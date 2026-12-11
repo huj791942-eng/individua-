@@ -14,7 +14,7 @@ const FONT = "Arial";
 
 // subscripts: w1, w2, r1, r2, rf, rORP, rMVP, σ1, σ2, σORP, σ²MVP, ρ12 (letters before the base are not allowed,
 // so words such as "perform" are untouched)
-const SUB = /(?<![A-Za-z])(w|r|σ²?|ρ)(12|1|2|ORP|MVP|f)(?![A-Za-z0-9])/g;
+const SUB = /(?<![A-Za-z])(w|r|σ²?|ρ)(12|1|2|ORP|MVP|f)(?![A-VX-Za-vx-z0-9])/g; // a following w is allowed, for 2w1w2
 function runs(line, opts = {}) {
   const out = [];
   let last = 0;
