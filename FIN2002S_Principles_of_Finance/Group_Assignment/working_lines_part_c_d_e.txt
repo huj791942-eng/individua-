@@ -39,7 +39,22 @@ w2 = 1 − 0.3177 = 0.6823 = 68.23%
 Comment:
 The MVP holds about two-thirds in SO, the less volatile stock (σ 18.58% against 25.80% for MAR), but not 100%: with ρ12 = 0.1374, adding some MAR lowers risk below that of SO alone. The formula uses only the variances and the covariance, not expected returns or rf. The result is consistent with part b, where the lowest-risk 5% row is 30% MAR (σ 16.02%).
 
-APPENDIX FOR PARTS C AND D (optional, supporting checks)
+PART E - WORKING (report text)
+======================================================================
+Expected return and standard deviation of the minimum-variance portfolio (MVP), stock 1 = MAR, stock 2 = SO
+Using the weights from part d, kept to 8 decimal places (w1 = 0.31770338, w2 = 0.68229662):
+E(rMVP) = w1 x E(r1) + w2 x E(r2) = 0.31770338 x 25.37063772% + 0.68229662 x 14.06866395% = 8.060337% + 9.599002% = 17.6593%
+σ²MVP = w1²σ1² + w2²σ2² + 2w1w2ρ12σ1σ2 = 0.31770338² x 0.0665520101 + 0.68229662² x 0.0345079204 + 2 x 0.31770338 x 0.68229662 x 0.0065849787
+      = 0.00671746 + 0.01606443 + 0.00285482 = 0.02563671
+σMVP = √0.02563671 = 16.0115%
+
+Comment:
+The MVP is the least risky combination of the two stocks. Its standard deviation (16.01%) is below SO's (18.58%) because the weakly correlated stocks (ρ12 = 0.1374) partly offset each other's risk, and its expected return (17.66%) is above SO's (14.07%) because it holds 31.77% in MAR.
+
+Graph:
+The ORP and the MVP are marked and labelled on the investment opportunity set (Figure X). The MVP, the left-most point of the curve, splits it in two. The upper part, from the MVP to 100% MAR (solid line), is the efficient frontier: it gives the highest expected return for each level of risk, and the ORP lies on it. The lower part, from 100% SO up to the MVP (dashed line), is inefficient: each portfolio there is beaten by a frontier portfolio with the same risk and a higher expected return. For example, w1 = 2 x 0.3177 = 0.6354 has the same σ as SO alone (18.58%, as variance is symmetric about the MVP weight) but an expected return of 0.6354 x 25.37% + 0.3646 x 14.07% = 21.25%, against 14.07%.
+
+APPENDIX FOR PARTS C TO E (optional, supporting checks)
 ======================================================================
 Reference list entries (Harvard):
   Yahoo Finance (2026) 13 Week Treasury Bill (^IRX): historical data, daily. Available at: https://finance.yahoo.com/quote/%5EIRX/history/ (Accessed: 9 December 2026).
@@ -49,5 +64,6 @@ Check of the conversion: the 13-week auction of 7 December 2026 (CUSIP 912797WK9
 Stand-alone Sharpe ratios: MAR = 21.1216% / 25.7977% = 0.8187;  SO = 9.8197% / 18.5763% = 0.5286.
 Grid check (part b table): highest Sharpe ratio of the 5% rows is at 55% MAR (0.9200), next to the ORP (56.35%); lowest σ is at 30% MAR, next to the MVP (31.77%).
 Sensitivity of the ORP weight to rf: Round number 3.000%: w1 = 54.26%; ^IRX quote used directly 4.147%: w1 = 56.17%; Daily rate converted to a yield 4.249%: w1 = 56.35%; Auction investment rate, 7 Dec 2026 4.361%: w1 = 56.56%; Round number 5.000%: w1 = 57.81%.
-For the graph (calculated in full in part e): E(rMVP) = 17.66%, σMVP = 16.01%.
-Word count of the report text above (parts c and d, including the numbers): 686.
+Check of the same-risk portfolio (part e): σ at w1 = 0.63540676: √(0.63540676² x 0.0665520101 + 0.36459324² x 0.0345079204 + 2 x 0.63540676 x 0.36459324 x 0.0065849787) = 18.5763%, equal to σ2 = 18.5763%. Algebra: σ²(w1) − σ2² = w1 x [w1(σ1² + σ2² − 2ρ12σ1σ2) − 2(σ2² − ρ12σ1σ2)], which is zero at w1 = 0 and at w1 = 2 x w1(MVP).
+Sharpe ratio of the MVP (for part g): (17.6593% − 4.249%) / 16.0115% = 0.8375, below the ORP's 0.9202.
+Word count of the report text above (parts c to e, including the numbers): 969.
