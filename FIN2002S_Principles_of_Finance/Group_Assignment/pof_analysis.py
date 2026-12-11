@@ -1722,8 +1722,9 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
     L.append("Risk-free rate")
     L.append(f"Both stocks are listed in the United States, so the risk-free rate is proxied by the daily "
              f"secondary-market rate on the 13-week (91-day) US Treasury bill, a short-term government security with "
-             f"negligible default risk. It is taken on {RF_DAILY['date']:%-d %B %Y}, the end of the sample period and "
-             f"the date of the last monthly price used in part a, when the 13-week bill was quoted at {dq}% ({cite}). This quote is a discount rate (a percentage of "
+             f"negligible default risk. The latest yield available at the end of the sample period is used, so that all "
+             f"the inputs are measured at the same date: on {RF_DAILY['date']:%-d %B %Y}, the date of the last monthly "
+             f"price used in part a, the 13-week bill was quoted at {dq}% ({cite}). This quote is a discount rate (a percentage of "
              f"face value on a 360-day year), so it is converted into an annual yield on the price paid, on a "
              f"365-day basis, to make it comparable with the annualised returns in part a:")
     L.append(f"P = 100 x (1 − d x t / 360) = 100 x (1 − {dd} x {days} / 360) = {Pq} per $100")

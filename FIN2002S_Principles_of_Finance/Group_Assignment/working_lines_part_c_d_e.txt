@@ -1,7 +1,7 @@
 PART C - WORKING (report text)
 ======================================================================
 Risk-free rate
-Both stocks are listed in the United States, so the risk-free rate is proxied by the daily secondary-market rate on the 13-week (91-day) US Treasury bill, a short-term government security with negligible default risk. It is taken on 30 November 2026, the end of the sample period and the date of the last monthly price used in part a, when the 13-week bill was quoted at 4.147% (Yahoo Finance, 2026). This quote is a discount rate (a percentage of face value on a 360-day year), so it is converted into an annual yield on the price paid, on a 365-day basis, to make it comparable with the annualised returns in part a:
+Both stocks are listed in the United States, so the risk-free rate is proxied by the daily secondary-market rate on the 13-week (91-day) US Treasury bill, a short-term government security with negligible default risk. The latest yield available at the end of the sample period is used, so that all the inputs are measured at the same date: on 30 November 2026, the date of the last monthly price used in part a, the 13-week bill was quoted at 4.147% (Yahoo Finance, 2026). This quote is a discount rate (a percentage of face value on a 360-day year), so it is converted into an annual yield on the price paid, on a 365-day basis, to make it comparable with the annualised returns in part a:
 P = 100 x (1 − d x t / 360) = 100 x (1 − 0.04147 x 91 / 360) = 98.951731 per $100
 rf = (100 − P) / P x 365 / t = (100 − 98.951731) / 98.951731 x 365 / 91 = 4.2491% ≈ 4.249%
 
@@ -66,4 +66,4 @@ Grid check (part b table): highest Sharpe ratio of the 5% rows is at 55% MAR (0.
 Sensitivity of the ORP weight to rf: Round number 3.000%: w1 = 54.26%; ^IRX quote used directly 4.147%: w1 = 56.17%; Daily rate converted to a yield 4.249%: w1 = 56.35%; Auction investment rate, 7 Dec 2026 4.361%: w1 = 56.56%; Round number 5.000%: w1 = 57.81%.
 Check of the same-risk portfolio (part e): σ at w1 = 0.63540676: √(0.63540676² x 0.0665520101 + 0.36459324² x 0.0345079204 + 2 x 0.63540676 x 0.36459324 x 0.0065849787) = 18.5763%, equal to σ2 = 18.5763%. Algebra: σ²(w1) − σ2² = w1 x [w1(σ1² + σ2² − 2ρ12σ1σ2) − 2(σ2² − ρ12σ1σ2)], which is zero at w1 = 0 and at w1 = 2 x w1(MVP).
 Sharpe ratio of the MVP (for part g): (17.6593% − 4.249%) / 16.0115% = 0.8375, below the ORP's 0.9202.
-Word count of the report text above (parts c to e, including the numbers): 969.
+Word count of the report text above (parts c to e, including the numbers): 982.
