@@ -47,7 +47,7 @@ Excel vs Python, 251 cells of the 31-row table: largest difference 5.00e-16. Two
 
 rf = 4.249%: the 13-week T-bill daily secondary-market rate at the end of the sample (Yahoo ^IRX close 2026-11-30, the date of the last monthly price; 4.147% on a discount basis), converted to an annual yield (4.2491%) and rounded to 3 dp. The same conversion turns the 7 Dec 2026 auction's high rate of 4.255% into 4.3610%, the published investment rate 4.361%.
 
-The brief's section 7 figures use rf = 4.361% (the auction rate), so the table below recomputes parts c-d at that rf to check the formulas against the brief. Results at the rf actually used: ORP w1 56.35%, E 20.44%, σ 17.59%, Sharpe 0.9202; MVP w1 31.77%, E 17.66%, σ 16.01% (independent of rf), Sharpe 0.8375. Efficient frontier: w1 from 31.77% to 100% MAR; w1 = 63.54% has the same σ as 100% SO (18.58%) with E 21.25%.
+The brief's section 7 figures use rf = 4.361% (the auction rate), so the table below recomputes parts c-d at that rf to check the formulas against the brief. Results at the rf actually used: ORP w1 56.35%, E 20.44%, σ 17.59%, Sharpe 0.9202; MVP w1 31.77%, E 17.66%, σ 16.01% (independent of rf), Sharpe 0.8375. Efficient frontier (long-only, no short selling): w1 from 31.77% to 100% MAR; w1 = 63.54% has the same σ as 100% SO (18.58%) with E 21.25%.
 
 | Item | Computed | Brief | Difference | Status |
 |---|---|---|---|---|

@@ -854,7 +854,7 @@ def sheet_part_cd(wb, title: str, inputs: dict, linked: bool) -> dict:
     ws["B28"].font = F_NOTE
 
     # ---------------------------------------------------------------- part c step 2: ORP weights
-    head(30, "Part c, step 2: weights of the optimal risky portfolio (ORP)")
+    head(30, "Part c, step 2: weights of the optimal risky portfolio (ORP), the combination with the highest Sharpe ratio")
     _set(ws, "B31", "Formula (study guide), stock 1 = MAR, stock 2 = SO:   w1 = {[E(r1) − rf] x σ2² − [E(r2) − rf] x "
                     "ρ12σ1σ2} / {[E(r1) − rf] x σ2² + [E(r2) − rf] x σ1² − [E(r1) − rf + E(r2) − rf]ρ12σ1σ2},   "
                     "w2 = 1 − w1", F_BOLD, border=False)
@@ -913,7 +913,7 @@ def sheet_part_cd(wb, title: str, inputs: dict, linked: bool) -> dict:
     ref["flag_orp"] = "C56"
 
     # ---------------------------------------------------------------- part d: MVP weights
-    head(58, "Part d: weights of the minimum-variance portfolio (MVP)")
+    head(58, "Part d: weights of the minimum-variance portfolio (MVP), the combination with the lowest variance")
     _set(ws, "B59", "Formula (study guide), stock 1 = MAR, stock 2 = SO:   w1 = (σ2² − ρ12σ1σ2) / (σ1² + σ2² − "
                     "2ρ12σ1σ2),   w2 = 1 − w1", F_BOLD, border=False)
     mn = line(60, "mvp_num", "Numerator = σ2² − ρ12σ1σ2", f"={v2}-{cov}", P8,
@@ -956,7 +956,8 @@ def sheet_part_cd(wb, title: str, inputs: dict, linked: bool) -> dict:
 
     # ---------------------------------------------------------------- part e step 2: the efficient frontier
     head(77, "Part e, step 2: the efficient frontier")
-    _set(ws, "B78", "Efficient frontier = the upper part of the opportunity set, from the MVP up to 100% MAR: the "
+    _set(ws, "B78", "Long-only opportunity set (no short selling, w1 from 0% to 100%, as in part b). "
+                    "Efficient frontier = the upper part of the opportunity set, from the MVP up to 100% MAR: the "
                     "highest expected return for each level of risk. Portfolios with w1 below the MVP weight, down to "
                     "100% SO, are inefficient (solid and dashed lines on the chart).", F_NOTE, border=False)
     line(79, None, "The efficient frontier starts at the MVP, w1 (MAR) =", f"={m1}", "0.00%",
@@ -1621,11 +1622,13 @@ def figure_part_cd(py: dict, cd: dict, path: Path):
         ax.spines[side].set_visible(False)
     fig.text(0.01, 0.01, "Solid line: efficient frontier; dashed line: inefficient portfolios; dots: portfolios at 5% "
                          "intervals of w1. Points are labelled (standard deviation, expected return).\n"
+                         "Long-only opportunity set (no short selling): w1 = weight in MAR, from 0% to 100%; "
+                         "w2 = 1 − w1.\n"
                          f"rf = {cd['rf']:.3%} (13-week US "
                          f"T-bill, daily rate {RF_DAILY['date']:%-d %b %Y}, Yahoo Finance ^IRX, converted to a yield)."
-                         "\nData: Yahoo Finance monthly Adj Close (2 dp), Nov 2021 to Nov 2026, "
-                         "60 monthly returns; w1 = weight in MAR, w2 = 1 − w1.", fontsize=6.5, color=INK2)
-    fig.tight_layout(rect=(0, 0.075, 1, 1))
+                         "\nData: Yahoo Finance monthly Adj Close (2 dp), Nov 2021 to Nov 2026, 60 monthly returns.",
+             fontsize=6.5, color=INK2)
+    fig.tight_layout(rect=(0, 0.098, 1, 1))
     fig.savefig(path, dpi=300)
     plt.close(fig)
 
@@ -1722,15 +1725,18 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
     L.append("Risk-free rate")
     L.append(f"Both stocks are listed in the United States, so the risk-free rate is proxied by the daily "
              f"secondary-market rate on the 13-week (91-day) US Treasury bill, a short-term government security with "
-             f"negligible default risk. The latest yield available at the end of the sample period is used, so that all "
-             f"the inputs are measured at the same date: on {RF_DAILY['date']:%-d %B %Y}, the date of the last monthly "
-             f"price used in part a, the 13-week bill was quoted at {dq}% ({cite}). This quote is a discount rate (a percentage of "
+             f"negligible default risk. The latest yield available at the end of the part a estimation period is used, "
+             f"so that the risk-free rate is aligned with the end of the five years of historical returns: on "
+             f"{RF_DAILY['date']:%-d %B %Y}, the date of the last monthly price, the 13-week bill was quoted at "
+             f"{dq}% ({cite}). This quote is a discount rate (a percentage of "
              f"face value on a 360-day year), so it is converted into an annual yield on the price paid, on a "
              f"365-day basis, to make it comparable with the annualised returns in part a:")
     L.append(f"P = 100 x (1 − d x t / 360) = 100 x (1 − {dd} x {days} / 360) = {Pq} per $100")
     L.append(f"rf = (100 − P) / P x 365 / t = (100 − {Pq}) / {Pq} x 365 / {days} = {rf4}% ≈ {rfp}%")
     L.append("")
     L.append("Weights of the optimal risky portfolio (ORP), stock 1 = MAR, stock 2 = SO")
+    L.append("The ORP is the combination of the two stocks that maximises the expected excess return per unit of "
+             "total risk, as measured by the Sharpe ratio.")
     L.append(ORP_F)
     L.append(f"Inputs from part a: E(r1) = {e1p}%, E(r2) = {e2p}%, σ1² = {v1}, σ2² = {v2}, "
              f"ρ12σ1σ2 = {rho_s} x {s1_s} x {s2_s} = {cov}; rf = {rfp}%.")
@@ -1741,10 +1747,10 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
     L.append(f"w2 = 1 − {w1} = {w2} = {pc(cd['orp_w2'])}")
     L.append("")
     L.append("Comment:")
-    L.append(f"Both weights are positive, so the ORP needs no short selling. It tilts towards MAR, which earns more "
-             f"excess return per unit of risk (Sharpe ratio {sh1} against {sh2} for SO), but keeps "
-             f"{pc(cd['orp_w2'])} in SO: with a low correlation (ρ12 = {rho:.4f}), SO reduces portfolio risk "
-             f"proportionally more than it reduces excess return.")
+    L.append(f"Both weights are positive, so the ORP needs no short selling. It gives the greater weight to MAR, which "
+             f"has the higher estimated Sharpe ratio ({sh1} against {sh2} for SO), but keeps {pc(cd['orp_w2'])} in "
+             f"SO to benefit from the low correlation (ρ12 = {rho:.4f}): SO reduces portfolio risk proportionally "
+             f"more than it reduces expected excess return.")
     L.append("")
     L.append("Calculation of the expected return and standard deviation of this optimal risky portfolio (ORP)")
     L.append(f"Using the weights above, kept to 8 decimal places (w1 = {W1}, w2 = {W2}):")
@@ -1755,7 +1761,8 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
     L.append(f"Sharpe ratio = [E(rORP) − rf] / σORP = ({Ep}% − {rfp}%) / {sdp}% = {sh}")
     L.append("")
     L.append("Comment:")
-    L.append(f"The ORP is expected to earn {pc(cd['orp_E'])} a year at {pc(cd['orp_sd'])} risk. Its Sharpe ratio of "
+    L.append(f"The ORP has an estimated expected return of {pc(cd['orp_E'])} a year and a standard deviation of "
+             f"{pc(cd['orp_sd'])}. Its Sharpe ratio of "
              f"{sh} is the highest attainable from the two stocks and above that of MAR ({sh1}) or SO ({sh2}) alone. "
              f"It lies on the upper part of the opportunity set, between the 55% and 60% MAR points, where a line "
              f"drawn from rf is tangent to the curve; it is marked and labelled on the graph (Figure X).")
@@ -1764,6 +1771,8 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
     L.append("PART D - WORKING (report text)")
     L.append("=" * 70)
     L.append("Weights of the minimum-variance portfolio (MVP), stock 1 = MAR, stock 2 = SO")
+    L.append("The MVP is the combination of the two stocks that minimises portfolio variance (and so standard "
+             "deviation).")
     L.append(MVP_F)
     L.append(f"w1 = ({v2} − {cov}) / ({v1} + {v2} − 2 x {cov})")
     L.append(f"   = {mn} / {md} = {m1} = {pc(cd['mvp_w1'])}")
@@ -1787,16 +1796,16 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
     L.append(f"σMVP = √{mvar} = {msdp}%")
     L.append("")
     L.append("Comment:")
-    L.append(f"The MVP is the least risky combination of the two stocks. Its standard deviation ({pc(cd['mvp_sd'])}) "
-             f"is below SO's ({pc(s2)}) because the weakly correlated stocks (ρ12 = {rho:.4f}) partly offset each "
-             f"other's risk, and its expected return ({pc(cd['mvp_E'])}) is above SO's ({pc(E2)}) because it holds "
-             f"{pc(cd['mvp_w1'])} in MAR.")
+    L.append(f"The low positive correlation (ρ12 = {rho:.4f}) means that the two stocks do not move perfectly "
+             f"together, so diversification reduces the MVP's standard deviation ({pc(cd['mvp_sd'])}) below that of "
+             f"either stock (SO {pc(s2)}, MAR {pc(s1)}). Its expected return ({pc(cd['mvp_E'])}) is above SO's "
+             f"({pc(E2)}) because it holds {pc(cd['mvp_w1'])} in MAR.")
     L.append("")
     L.append("Graph:")
-    L.append(f"The ORP and the MVP are marked and labelled on the investment opportunity set (Figure X). The MVP, the "
-             f"left-most point of the curve, splits it in two. The upper part, from the MVP to 100% MAR (solid "
-             f"line), is the efficient frontier: it gives the highest expected return for each level of risk, and "
-             f"the ORP lies on it. The lower part, from 100% SO up to the MVP (dashed line), is inefficient: each "
+    L.append(f"The ORP and the MVP are marked and labelled on the long-only investment opportunity set (no short "
+             f"selling: w1 from 0% to 100%, as in part b; Figure X). The MVP, the left-most point of the curve, "
+             f"splits it in two. The upper part, from the MVP to 100% MAR (solid line), is the efficient frontier: "
+             f"it gives the highest expected return for each level of risk, and the ORP lies on it. The lower part, from 100% SO up to the MVP (dashed line), is inefficient: each "
              f"portfolio there is beaten by a frontier portfolio with the same risk and a higher expected return. "
              f"For example, w1 = 2 x {m1} = {sw} has the same σ as SO alone ({pc(s2)}, as variance is symmetric "
              f"about the MVP weight) but an expected return of {sw} x {e1s}% + {sw2} x {e2s}% = {sEs}%, against "
@@ -1828,6 +1837,12 @@ def working_lines_part_cd(py: dict, cd: dict, downloaded_long: str) -> str:
     A.append(f"Check of the same-risk portfolio (part e): σ at w1 = {SW8}: √({SW8}² x {v1} + {SW28}² x {v2} + 2 x "
              f"{SW8} x {SW28} x {cov}) = {same_sd_chk}%, equal to σ2 = {sd2p}%. Algebra: σ²(w1) − σ2² = w1 x "
              f"[w1(σ1² + σ2² − 2ρ12σ1σ2) − 2(σ2² − ρ12σ1σ2)], which is zero at w1 = 0 and at w1 = 2 x w1(MVP).")
+    ratio = same(Dm(sd2p) / Dm(sd1p), 4, f(s2 / s1, 4), "s2 / s1")
+    assert rho < s2 / s1 and cd["mvp_num"] > 0
+    A.append(f"Why the MVP is less risky than SO alone although the correlation is positive: starting from 100% SO, "
+             f"adding MAR lowers σ whenever σ2² − ρ12σ1σ2 > 0 (the numerator of the MVP weight, {mn} here), that "
+             f"is, whenever ρ12 < σ2 / σ1 = {sd2p}% / {sd1p}% = {ratio}. Here ρ12 = {rho:.4f}, so a negative "
+             f"correlation is not needed.")
     msh = same((Dm(mEp) - Dm(rfp)) / Dm(msdp), 4, f(cd["mvp_sharpe"], 4), "Sharpe MVP")
     A.append(f"Sharpe ratio of the MVP (for part g): ({mEp}% − {rfp}%) / {msdp}% = {msh}, below the ORP's {sh}.")
     A.append(f"Word count of the report text above (parts c to e, including the numbers): {n_words}.")
@@ -1972,7 +1987,7 @@ def main():
                 f"recomputes parts c-d at that rf to check the formulas against the brief. Results at the rf "
                 f"actually used: ORP w1 {cd['orp_w1']:.2%}, E {cd['orp_E']:.2%}, σ {cd['orp_sd']:.2%}, Sharpe "
                 f"{cd['orp_sharpe']:.4f}; MVP w1 {cd['mvp_w1']:.2%}, E {cd['mvp_E']:.2%}, σ {cd['mvp_sd']:.2%} (independent of "
-                f"rf), Sharpe {cd['mvp_sharpe']:.4f}. Efficient frontier: w1 from {cd['mvp_w1']:.2%} to 100% MAR; "
+                f"rf), Sharpe {cd['mvp_sharpe']:.4f}. Efficient frontier (long-only, no short selling): w1 from {cd['mvp_w1']:.2%} to 100% MAR; "
                 f"w1 = {cd['same_w1']:.2%} has the same σ as 100% SO ({cd['same_sd']:.2%}) with E {cd['same_E']:.2%}.",
                 "",
                 "| Item | Computed | Brief | Difference | Status |", "|---|---|---|---|---|"]
