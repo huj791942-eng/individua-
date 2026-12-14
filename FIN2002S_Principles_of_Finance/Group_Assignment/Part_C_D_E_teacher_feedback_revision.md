@@ -51,6 +51,20 @@ The main text, excluding tables, captions and headings, goes from 2,633 to 2,698
 
 If words are short, the Part C sentence "An asset's value to a portfolio therefore depends on its interaction with other assets." can be deleted to save 14 words.
 
+## Word files of Parts C-E alone
+
+- **Part_C_D_E_revised_clean.docx:** Parts C, D and E as they now read in the group report, with the formatting copied from it. The file also has:
+  - a short reference list of the three sources these parts cite;
+  - Appendices C, D and E, which are unchanged.
+- **Part_C_D_E_revised_tracked.docx:** the same file, with the revisions shown as tracked changes.
+
+Both files differ from the group report in layout only:
+
+- **No page break before "ORP weights and performance".** The group report starts that subsection on a new page; here, that page break would leave the first page mostly blank.
+- **A hanging indent on the Yahoo Finance (n.d.-c) reference.** The report gives this entry no hanging indent. Four other entries also lack it: Federal Reserve (2022), Hudgins (2022), and Yahoo Finance (n.d.-a, n.d.-b).
+
+The earlier Part_C_D_E_report.docx is the first draft of these parts, written before the group report was put together. Its wording is different.
+
 ## Checks
 
 - **Validation:** both the tracked copy and the clean copy pass the docx validation, with every edit tracked.
