@@ -151,3 +151,7 @@ test("AI 回答把关：买卖指令、目标价、收益承诺整句隐去；�
   for (const s of ["现在可以买入。", "建议你加仓。", "目标价 $50。", "这票稳赚。", "应该卖出。", "不妨抄底。"]) assert.equal(checkAnswer(s, "50").cut.length, 1, s);
   for (const s of ["结论：优先研究。", "我不给买卖指令，也不给目标价。", "客户买的是算力。", "他卖的是芯片。", "风险在于无风险利率上升。"]) assert.equal(checkAnswer(s, "").cut.length, 0, s);
 });
+test("占比超过自己的上限时，结论里要说出来，不能写“全部过线”", () => {
+  const portfolio = analyse(demoPortfolio()), k1 = fromProject40("k1", demoExport().k1), a = advise({ profile: demoProfile(), company: k1, log: [], portfolio, today: TODAY });
+  assert.equal(a.verdict, "优先研究"); assert.ok(a.reminders.length >= 1); assert.doesNotMatch(a.why, /全部过线/); assert.match(a.why, /单只不超过 20%/);
+});

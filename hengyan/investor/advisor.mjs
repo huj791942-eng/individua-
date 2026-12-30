@@ -22,13 +22,14 @@ export function advise({ profile, company, log = [], portfolio = null, today }) 
   for (const n of openNodes(company).filter((n) => n.day <= today)) tension.push({ kind: "验证节点到期", say: `${n.day}：${n.what}${n.trigger ? `。你说过的触发条件是“${n.trigger}”` : ""}`, ref: n.day });
   return {
     contract: "hengyan.advice/1", company: { id: company.id, name: company.name, ticker: company.ticker, asOf: company.asOf }, today, profileVersion: profile.version,
-    verdict: v.verdict, why: explain(v), decidedBy: v.decidedBy, results, reminders, tension, history,
+    verdict: v.verdict, why: explain(v, reminders), decidedBy: v.decidedBy, results, reminders, tension, history,
     change: [...v.fails, ...v.unknown].filter((r) => r.need).map((r) => ({ rule: r.id, title: r.title, need: r.need, status: r.status })),
     question: nextQuestion(v, company, reminders), ifConfirmed: withPending.verdict !== v.verdict ? { verdict: withPending.verdict, rules: pending.filter((r) => r.status !== "pass").map((r) => r.title) } : null,
     draft: { company: company.id, verdict: v.verdict, broke: [], decidedBy: v.decidedBy ? { id: v.decidedBy.id, title: v.decidedBy.title } : null, kill: company.texts.kill ? [company.texts.kill] : [], basis: company.evidence.map((e) => e.id), claim: company.texts.question },
   };
 }
-function explain(v) {
+function explain(v, reminders) {
+  if (v.verdict === "优先研究" && reminders.length) return `过线规则都过了，但你给自己的提醒有 ${reminders.length} 条没过：${reminders.map((r) => `“${r.title}”`).join("、")}。`;
   if (v.verdict === "优先研究") return "你定的规则全部过线。下决定前，你自己再看一遍原始材料。";
   if (!v.decidedBy) return "你还没定过线规则，先写两三条再来。";
   const d = v.decidedBy, tail = v.verdict === "观察" && d.status === "unknown" ? `这条还不知道：${d.detail}。` : `${d.detail}。`;

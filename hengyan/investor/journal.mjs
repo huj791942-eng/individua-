@@ -39,7 +39,7 @@ export function append(log, event, now = new Date().toISOString()) {
   const last = log.at(-1);
   if (!CHECK[event.type]) fail(`不认识的记录类型 ${event.type}`);
   if (event.at || event.id || event.hash || event.prev) fail("编号、记录时间和指纹由系统填写");
-  if (last && now < last.at) fail("记录时间早于上一条，日志不能倒填");
+  if (last && !(Date.parse(now) >= Date.parse(last.at))) fail("记录时间早于上一条，日志不能倒填");
   const { about, ...rest } = event;
   if (about && (!isDay(about) || about > dayOf(now))) fail("补记的日期不对");
   const e = { ...structuredClone(rest), id: `J-${String(log.length + 1).padStart(4, "0")}`, at: now, prev: last?.hash ?? null,
@@ -58,9 +58,10 @@ export function verify(log) {
 
 // 回到某一天：只用那天之前已经写下的记录，还原当时的看法
 export function replay(log, at = "9999") {
-  const day = dayOf(at), end = String(at).length === 10 ? `${at}T23:59:59.999Z` : at, m = new Map();
+  // 只给日期时，按写下那一刻当地的日期算（记录时间自带时区）；给到时分秒就按绝对时间算
+  const day = dayOf(at), later = at === "9999" ? () => false : String(at).length === 10 ? (e) => dayOf(e.at) > day : (e) => Date.parse(e.at) > Date.parse(at), m = new Map();
   for (const e of log) {
-    if (e.at > end) break;
+    if (later(e)) break;
     if (e.type === "judgment") {
       m.set(e.id, { ...e, status: "有效", statusAt: dayOf(e.at), outcome: null, reviews: [] });
       if (e.supersedes) Object.assign(m.get(e.supersedes), { status: "被取代", statusAt: dayOf(e.at), supersededBy: e.id });

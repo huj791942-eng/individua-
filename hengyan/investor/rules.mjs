@@ -26,10 +26,10 @@ const RUN = {
     if (v == null) return R("unknown", `${m.name}算不出来：${c.issues[k.metric] ?? "缺数据"}`, `补齐${m.name}要用的数`);
     const than = typeof k.value === "number" ? k.value : c.metrics[k.value];
     if (than == null) return R("unknown", `缺${METRIC[k.value].name}`, `补齐${METRIC[k.value].name}`);
-    const show = typeof k.value === "number" ? m.show(k.value) : `${METRIC[k.value].name} ${METRIC[k.value].show(than)}`;
-    if (OPS[k.op](v, than)) return R("pass", `${m.name} ${m.show(v)}，${OP_WORD[k.op]} ${show}`);
+    const show = typeof k.value === "number" ? ` ${m.show(k.value)}` : `${METRIC[k.value].name} ${METRIC[k.value].show(than)}`;
+    if (OPS[k.op](v, than)) return R("pass", `${m.name} ${m.show(v)}，${OP_WORD[k.op]}${show}`);
     const flip = k.metric === "odds" ? c.flipPrice.odds(than) : k.metric === "expectedReturn" && k.value === "requiredReturn" ? c.flipPrice.expectedReturn : null;
-    return R("fail", `${m.name} ${m.show(v)}，要${OP_WORD[k.op]} ${show}`, flip > 0 ? `按你自己填的三档假设，价格低于 ${f1(flip)} 这条才过线（现在 ${f1(c.metrics.price)}）` : `${m.name}要${OP_WORD[k.op]} ${show}`);
+    return R("fail", `${m.name} ${m.show(v)}，要${OP_WORD[k.op]}${show}`, flip > 0 ? `按你自己填的三档假设，价格低于 ${f1(flip)} 这条才过线（现在 ${f1(c.metrics.price)}）` : `${m.name}要${OP_WORD[k.op]}${show}`);
   },
   section(k, c) {
     const s = c.sections[k.id], n = SECTION_NAMES[k.id];

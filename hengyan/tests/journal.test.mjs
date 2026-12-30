@@ -58,3 +58,11 @@ test("只能取代同一家公司、还有效的判断", () => {
   assert.throws(() => append(log, J({ company: "DEMOB", supersedes: "J-0002" }), day("2026-10-03")), /同一家公司/);
   assert.throws(() => append(log, { type: "outcome", ref: "J-0009", result: "对" }, day("2026-10-03")), /找不到/);
 });
+test("时区：西半球晚上写的判断当天就能看到；换时区后不会被当成倒填", () => {
+  const j = { type: "judgment", company: "k1", verdict: "观察", claim: "三季度自由现金流为正", confidence: 0.7, kill: ["连续两季为负"], reviewAt: "2027-03-01" };
+  const a = append([], j, "2026-12-30T20:00:00.000-05:00"); // 世界时已经是 31 日
+  assert.equal(replay(a, "2026-12-30").size, 1); assert.equal(replay(a, "2026-12-29").size, 0);
+  const b = append(a, { ...j, company: "k2" }, "2026-12-30T17:30:00.000-08:00"); assert.equal(b.length, 2); // 钟面更早，实际晚半小时
+  assert.equal(replay(b, "2026-12-30").size, 2); assert.ok(verify(b).ok);
+  assert.throws(() => append(b, { ...j, company: "k3" }, "2026-12-30T17:00:00.000-08:00"), /倒填/);
+});

@@ -2,11 +2,11 @@
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const FONTS = [["Noto Sans SC", 700, "noto-sc-700.woff2"], ["Noto Sans SC", 900, "noto-sc-900.woff2"], ["Archivo", "100 900", "archivo.woff2"]];
 
-export function compose(tl, { css, engine, fontBase = "assets/", audio = [], preview = false }) {
-  const face = FONTS.map(([f, w, file]) => `@font-face{font-family:"${f}";font-weight:${w};${f === "Archivo" ? "font-stretch:62% 125%;" : ""}src:url("${fontBase}${file}") format("woff2");font-display:block}`).join("\n");
+export function compose(tl, { css, engine, fontBase = "assets/", audio = [], preview = false, fontCss = null }) {
+  const face = fontCss ? "" : FONTS.map(([f, w, file]) => `@font-face{font-family:"${f}";font-weight:${w};${f === "Archivo" ? "font-stretch:62% 125%;" : ""}src:url("${fontBase}${file}") format("woff2");font-display:block}`).join("\n");
   const clip = (id, start, dur, track, cls, z) => `<section id="${id}" class="clip ${cls}" data-start="${start}" data-duration="${dur}" data-track-index="${track}"${z ? ` style="z-index:${z}"` : ""}></section>`;
   return `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>${esc(tl.title)}</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>${esc(tl.title)}</title>${fontCss ? `<link rel="stylesheet" href="${esc(fontCss)}">` : ""}
 <style>${face}
 ${css}</style></head><body>
 <div id="root" data-composition-id="root" data-width="1080" data-height="1920" data-start="0" data-duration="${tl.duration}" data-fps="30" data-no-timeline>

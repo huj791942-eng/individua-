@@ -4,12 +4,15 @@
   "private": true,
   "description": "衡研：私人投资经理核心 + 视频流水线（独立模块，未接入线上站点）",
   "type": "module",
-  "engines": { "node": ">=22.6" },
+  "engines": {
+    "node": ">=22.6"
+  },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "acceptance": "node scripts/acceptance.mjs",
     "demo:advisor": "node scripts/demo_advisor.mjs",
     "demo:video": "node video/cli.mjs make fixtures/video_demo.json --out out/demo",
-    "build:web": "node web/build.mjs"
+    "build:web": "node web/build.mjs",
+    "check:web": "node scripts/check_web.mjs out/web/index.html"
   }
 }
