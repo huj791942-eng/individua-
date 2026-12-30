@@ -14,7 +14,7 @@
     if (!m) { e.textContent = shown; return () => {}; }
     const v = Number(m[2].replace(/,/g, "")), d = (m[2].split(".")[1] ?? "").length, head = document.createTextNode(""), unit = m[4] && m[4] !== "%" ? document.createElement("small") : null;
     e.appendChild(head); if (unit) { unit.textContent = m[4]; e.appendChild(unit); }
-    return (p) => { head.textContent = `${m[1] ? (m[1] === "+" ? "+" : "−") : ""}${p >= 1 ? m[2] : (v * p).toFixed(d)}${m[4] === "%" ? "%" : ""}`; };
+    return (p) => { const now = p >= 1 ? m[2] : (v * p).toFixed(d), sign = p >= 1 || Number(now) ? (m[1] ? (m[1] === "+" ? "+" : "−") : "") : ""; head.textContent = `${sign}${now}${m[4] === "%" ? "%" : ""}`; }; // 滚到 0 时不带正负号
   };
   const fit = (e, max) => { const w = e.scrollWidth; if (w > max) e.style.fontSize = `${Math.floor((parseFloat(getComputedStyle(e).fontSize) * max) / w)}px`; };
   const sign = (v) => (v < 0 ? "down" : "up"), label = (v, unit) => `${v < 0 ? "-" : "+"}${Math.abs(v)} ${unit}`;

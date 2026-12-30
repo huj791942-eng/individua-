@@ -155,3 +155,7 @@ test("占比超过自己的上限时，结论里要说出来，不能写“全�
   const portfolio = analyse(demoPortfolio()), k1 = fromProject40("k1", demoExport().k1), a = advise({ profile: demoProfile(), company: k1, log: [], portfolio, today: TODAY });
   assert.equal(a.verdict, "优先研究"); assert.ok(a.reminders.length >= 1); assert.doesNotMatch(a.why, /全部过线/); assert.match(a.why, /单只不超过 20%/);
 });
+test("持仓全缺数据：体检和今日简报都不崩，并说清楚缺什么", () => {
+  const input = { base: "USD", cash: 0, positions: [{ id: "A", value: -5, currency: "USD", themes: ["算力"] }] }, a = analyse(input);
+  assert.equal(a.missing.length, 1); assert.ok(brief({ profile: P, companies: [co()], log: [], portfolio: input, today: TODAY }).cards.length); assert.doesNotThrow(() => stress(a, { name: "x", shocks: [{ theme: "算力", pct: -30 }] }));
+});

@@ -134,11 +134,11 @@ function workForm(c, raw) {
 
 // ---------- 组合
 function viewPortfolio() {
-  const p = S.portfolio ?? { base: "USD", cash: 0, positions: [] }, has = !!held(), a = has ? I.analyse(p) : null, over = a ? I.breaches(a, I.activeRules(profile(), today())) : [];
+  const p = S.portfolio ?? { base: "USD", cash: 0, positions: [] }, has = !!held(), a0 = has ? I.analyse(p) : null, a = a0?.effectiveCount != null ? a0 : null, over = a ? I.breaches(a, I.activeRules(profile(), today())) : [];
   const cap = (t) => I.activeRules(profile(), today()).find((r) => r.check.type === t)?.check.pct ?? null, single = cap("position_max"), theme = cap("theme_max");
   const bar = (name, w, lim) => `<li><span>${esc(name)}</span><i><s class="${lim != null && w > lim ? "over" : ""}" style="width:${Math.min(100, w ?? 0)}%"></s>${lim != null ? `<u style="left:${lim}%"></u>` : ""}</i><span>${pct(w)}</span></li>`;
   const rows = [...p.positions, ...(S.draft["p-add"] ? [{}] : [])];
-  return hero(a ? `<h1>${over.length ? `有 ${over.length} 处超过你自己的上限` : a.effectiveCount < a.weights.length * 0.6 ? `看着 ${a.weights.length} 只，实际像 ${a.effectiveCount.toFixed(1)} 只` : "没有超过你的上限"}</h1>${over.length ? `<ul class="todo">${over.map((b) => `<li><div><b>${esc(b.what)}</b><p>你的原话：“${esc(b.quote)}”</p></div></li>`).join("")}</ul>` : ""}<dl class="kpi">${[["持有", `${a.weights.length} 只`], ["实际像", `${a.effectiveCount?.toFixed(1) ?? "缺"} 只`], ["前三合计", pct(a.top3)], ["现金", pct(a.cashPct)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : `<h1>钱都压在哪</h1><p>录入持仓，它会告诉你哪几只其实是同一件事，出一次事会疼多少。只存在你自己的私有空间。</p>`)
+  return hero(a ? `<h1>${over.length ? `有 ${over.length} 处超过你自己的上限` : a.effectiveCount < a.weights.length * 0.6 ? `看着 ${a.weights.length} 只，实际像 ${a.effectiveCount.toFixed(1)} 只` : "没有超过你的上限"}</h1>${over.length ? `<ul class="todo">${over.map((b) => `<li><div><b>${esc(b.what)}</b><p>你的原话：“${esc(b.quote)}”</p></div></li>`).join("")}</ul>` : ""}<dl class="kpi">${[["持有", `${a.weights.length} 只`], ["实际像", `${a.effectiveCount?.toFixed(1) ?? "缺"} 只`], ["前三合计", pct(a.top3)], ["现金", pct(a.cashPct)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : `<h1>钱都压在哪</h1>${a0?.missing.length ? `<p style="color:#ff7a70;font-weight:600">${a0.missing.map((m) => `${esc(m.id)}：${esc(m.why)}`).join("；")}。改好就能算。</p>` : ""}<p>录入持仓，它会告诉你哪几只其实是同一件事，出一次事会疼多少。只存在你自己的私有空间。</p>`)
     + (a ? sec("", `<div class="two"><div><h2>每只占多少</h2><ul class="bars">${a.weights.map((w) => bar(w.name, w.weight, single)).join("")}</ul></div><div><h2>每个主题占多少</h2><ul class="bars">${a.themes.map((t) => bar(t.theme, t.weight, theme)).join("") || "<li>还没写主题</li>"}</ul></div></div>${single != null || theme != null ? '<p class="mut small" style="margin-top:10px">蓝线是你自己定的上限。</p>' : ""}${a.missing.length ? `<p class="err">${a.missing.map((m) => `${esc(m.id)}：${esc(m.why)}`).join("；")}，没有算进去。</p>` : ""}`)
       + sec("假如出事", `<div class="grid">${F("s-theme", "哪个主题", a.themes[0]?.theme, { opts: a.themes.map((t) => t.theme), w: 2 })}<div class="w2"><label for="s-pct">跌多少 <span id="live-spct"></span></label><input id="s-pct" type="range" min="5" max="80" step="5" value="${esc(V("s-pct", "30"))}"></div></div><div id="live-stress" style="margin-top:14px"></div>`, "pan") : "")
     + sec("持仓", `<form data-form="portfolio"><div class="grid">${F("p-base", "本位币", p.base, { ph: "USD" })}${F("p-cash", "现金", p.cash, { num: true })}</div>
@@ -148,7 +148,7 @@ function viewPortfolio() {
 function liveStress() {
   if (!held() || !$("live-stress")) return;
   const theme = $("s-theme").value, k = Number($("s-pct").value), r = I.stress(I.analyse(held()), { name: theme, shocks: [{ theme, pct: -k }] });
-  $("live-spct").textContent = `${k}%`;
+  $("live-spct").textContent = `${k}%`; if (r.loss == null) { $("live-stress").innerHTML = "<p>持仓数据不够，算不出来。</p>"; return; }
   $("live-stress").innerHTML = `<p class="big" style="font-size:clamp(32px,5vw,48px)">${r.loss.toFixed(1)}%</p><p>“${esc(theme)}”跌 ${k}%，整个组合大约这么多。${r.hit.length ? `主要来自 ${r.hit.slice(0, 3).map((h) => `${esc(h.name)}（${h.loss.toFixed(1)}%）`).join("、")}。` : ""}${r.partial ? "有持仓缺数据，实际可能更多。" : ""}</p>`;
 }
 
@@ -320,6 +320,7 @@ const FORM = {
   async portfolio() {
     const n = document.querySelectorAll(".pos").length, g = (i, k) => $(`p-${i}-${k}`).value.trim(), base = $("p-base").value.trim().toUpperCase() || "USD";
     const positions = Array.from({ length: n }, (_, i) => ({ id: g(i, "id"), name: S.portfolio?.positions?.[i]?.id === g(i, "id") ? S.portfolio.positions[i].name ?? g(i, "id") : companies().find((c) => c.ticker && c.ticker === g(i, "id"))?.name ?? g(i, "id"), value: num(g(i, "value")), currency: g(i, "currency").toUpperCase() || base, fx: num(g(i, "fx")), themes: g(i, "themes").split(/[、,，]/).map((s) => s.trim()).filter(Boolean) })).filter((p) => p.id);
+    const wrong = positions.find((p) => !(p.value > 0)); if (wrong) return toast(`${wrong.id} 的市值没写对，要大于 0。`);
     if (new Set(positions.map((p) => p.id)).size !== positions.length) return toast("有两行写了同一只，合成一行再存。");
     if (await savePortfolio({ base, cash: num($("p-cash").value) ?? 0, positions })) { drop("p-"); toast("存好了。"); render(); }
   },

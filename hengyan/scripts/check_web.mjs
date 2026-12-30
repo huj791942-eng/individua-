@@ -2,7 +2,9 @@
 // 在真浏览器里把网页走一遍：每个页面 × 三种宽度，再走完整流程。数据库和 Claude 都是替身，不联网、不花钱。
 //   node scripts/check_web.mjs out/web/index.html [--shots 截图目录]
 import { createRequire } from "node:module";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 import { demoExport } from "../fixtures/demo.mjs";
@@ -21,6 +23,7 @@ function fake() {
     await p.addInitScript(() => {
       const subs = [], snap = (o) => ({ docs: Object.entries(o).map(([id, d]) => ({ id, exists: true, data: () => Object.freeze(d) })), metadata: { fromCache: false } }), all = async () => JSON.parse(await window.__get()), tell = async () => { const o = await all(); subs.forEach((f) => f(snap(o))); };
       const db = { collection: (path) => { if (path !== "data/users/u1") throw new TypeError(path); return { onSnapshot(cb) { subs.push(cb); all().then((o) => cb(snap(o))); return () => {}; }, doc: (id) => ({ async get() { return { exists: id in (await all()) }; }, async set(d) { await window.__set(id, JSON.stringify(d)); await tell(); }, async delete() { await window.__del(id); await tell(); } }) }; } };
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__clip = t; } } });
       window.claude = { use: async (n) => ({ db, user: { id: async () => "u1" }, sample: async (x) => ({ text: await window.__ask(x) }) })[n] ?? null };
     });
     await p.goto("https://hy.test/"); await p.waitForFunction(() => !document.querySelector("#main").textContent.includes("正在读取")); return p;
@@ -82,14 +85,27 @@ const first = check("第一次打开：待确认规则不影响结论；全部�
   const p = await f.open(); assert.match(await text(p), /读出 2 条规则/); await p.locator('[data-to="rules"]').first().click(); await press(p, "2 条都对");
   await p.waitForFunction(() => document.querySelector("h1").textContent.includes("1 件事")); assert.match(await text(p), /把 4\.0 里的公司导进来/); assert.ok(f.docs.profile.body.rules.every((r) => r.status === "active")); assert.deepEqual(f.errors, []); await p.context().close();
 });
+const X = '"><svg onload=window.__pwn=1>', odd = { 残缺公司: { "company-a": { m: {}, a: {}, f: {} } }, 字段乱填: { a: { m: { name: null, tk: null, dt: "" }, a: { "era-0": null }, f: { price: "abc", pd: "昨天", ocf2: "1,234", cap2: "－5" }, trk: null, ev: null, hist: null } },
+  恶意文字: { [X]: { m: { name: X, tk: X, dt: "2026-12-01", ccy: X }, a: { "era-0": X }, f: { kill: X, bear: X, moatw: X, q: X, ps: X, price: "10", pd: "2026-12-29" }, trk: [{ day: "2026-12-01", what: X, trig: X }], ev: [{ id: X, t: "一手披露", dir: "反证", pub: X, title: X, dd: "2026-11-01", loc: X, val: X, url: "javascript:window.__pwn=1", resp: X }] } } };
+const edges = Object.entries(odd).map(([name, all]) => check(`边角：${name}、负市值、外币没填汇率，九个页面都不崩，不出现 undefined`, async () => {
+  const f = fake(), p = await f.open(); await nav(p, "数据"); await p.fill("#paste40", JSON.stringify(all)); await p.locator('[data-act="paste40"]').click(); await p.waitForFunction(() => document.querySelectorAll(".lane li").length === 1);
+  await nav(p, "组合"); await press(p, "加一行"); await p.fill("#p-0-id", X); await p.fill("#p-0-themes", X); await p.fill("#p-0-value", "-5"); await press(p, "存持仓"); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("大于 0")); assert.equal(f.docs.portfolio, undefined);
+  await p.fill("#p-0-value", "5"); await p.fill("#p-0-currency", "CNY"); await press(p, "存持仓"); await p.waitForFunction(() => document.querySelector("#main").innerText.includes("汇率。改好就能算"));
+  await nav(p, "公司"); await p.fill("#j-claim", X); await p.fill("#j-kill", X); await press(p, "记下来"); await p.waitForFunction(() => document.querySelector("#J-0001"));
+  for (const v of VIEWS) { await p.evaluate((x) => { location.hash = x; }, v); await p.waitForTimeout(60); const bad = /.{0,25}(undefined|NaN|\[object|null).{0,25}/.exec(await text(p)); assert.equal(bad, null, `${v}：${bad?.[0]}`); assert.equal(await p.locator('#main a[href^="javascript"]').count(), 0); }
+  assert.equal(await p.evaluate(() => window.__pwn), undefined, "注入成功了"); assert.deepEqual(f.errors, []); await p.context().close();
+}));
 const noDb = check("没有数据库时退回本机存储，刷新还在", async () => {
   const ctx = await browser.newContext(), p = await ctx.newPage(); await p.route("**/*", (r) => (r.request().url() === "https://hy.test/" ? r.fulfill({ contentType: "text/html", body: html }) : r.abort())); await p.goto("https://hy.test/");
   await press(p, "写第一条规则"); await p.selectOption("#r-type", "manual"); await p.fill("#r-quote", "看不懂就不碰"); await p.fill("#r-title", "看得懂吗"); await press(p, "记成规则"); await p.waitForFunction(() => document.querySelector("h1").textContent.includes("1 条规则")); await p.reload(); await p.waitForFunction(() => document.body.innerText.includes("看不懂就不碰")); assert.match(await p.locator("#where").innerText(), /这台设备/); await ctx.close();
 });
-const video = check("做视频：示例能出片；改掉一个数字立刻报错；预览会动", async () => {
+const video = check("做视频：示例能出片；导出的分镜命令行能接住；改掉一个数字立刻报错；预览会动", async () => {
   const f = fake(), p = await f.open(); await p.evaluate(() => { location.hash = "video"; }); await p.waitForFunction(() => document.querySelector("#live-lint")?.textContent.includes("数字有出处"));
   await p.waitForTimeout(700); const fr = p.frames().find((x) => x !== p.mainFrame()), at = () => fr.evaluate(() => document.querySelector("#bars")?.innerHTML + document.querySelector(".beam")?.getAttribute("d")); const a = await at(); await p.waitForTimeout(500); assert.notEqual(a, await at(), "预览没动");
+  // 页面导出的分镜，命令行要能直接接住：示例一份，从公司底稿生成的一份
+  const feed = async (name) => { await press(p, "复制分镜"); await p.waitForFunction(() => window.__clip); const f = join(tmp, `${name}.json`); writeFileSync(f, await p.evaluate(() => { const t = window.__clip; window.__clip = null; return t; })); const r = spawnSync(process.execPath, [new URL("../video/cli.mjs", import.meta.url).pathname, "make", f, "--out", join(tmp, name), "--stop-after", "check"], { encoding: "utf8" }); assert.equal(r.status, 0, `${name}：${r.stdout}${r.stderr}`); };
+  const tmp = mkdtempSync(join(tmpdir(), "hy-")); await feed("demo"); await p.evaluate(() => { location.hash = "today"; }); await press(p, "先看示例"); await p.evaluate(() => { location.hash = "video"; }); await p.selectOption("#v-c", "k1"); await feed("k1"); await press(p, "退出示例"); await p.evaluate(() => { location.hash = "video"; }); await p.waitForSelector("#v-demo-S1"); rmSync(tmp, { recursive: true });
   await p.fill("#v-demo-S1", "利润涨了 52%，现金却往外流了 18.6 亿。"); assert.match(await p.locator("#live-lint").innerText(), /52%.*找不到/); assert.deepEqual(f.errors, []); await p.context().close();
 });
-await Promise.all([...layouts, flow, first, ask, noDb, video]); await browser.close();
+await Promise.all([...layouts, ...edges, flow, first, ask, noDb, video]); await browser.close();
 done.forEach(([ok, n]) => console.log(`${ok ? "✓" : "✗"} ${n}`)); console.log("确认方式：模拟（真浏览器，数据库和 Claude 是替身）。"); process.exit(done.every(([ok]) => ok) ? 0 : 1);
