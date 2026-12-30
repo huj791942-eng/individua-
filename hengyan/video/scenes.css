@@ -1,0 +1,44 @@
+/* 竖屏 1080×1920。主图形是一根秤杆：衡 = 秤。所有动画都由 engine.js 按时间计算，这里只有静态样式。 */
+:root { --paper: #e8ecee; --ink: #131a2c; --red: #d8372a; --jade: #0a7d66; --brass: #d39a2f; --line: #b9c2c8; --mute: #5f6b78; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #131a2c; }
+#root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); font-family: "Archivo", "Noto Sans SC", sans-serif; font-weight: 700; color: var(--ink); }
+.shot { position: absolute; inset: 0; overflow: hidden; background: var(--paper); }
+.shot.dark { background: var(--ink); color: var(--paper); }
+.shot.brass { background: var(--brass); } .shot.jade { background: var(--jade); color: #fff; } .shot.red { background: var(--red); color: #fff; }
+.stage { position: absolute; left: 72px; right: 72px; top: 250px; height: 1100px; }
+.n { font-family: "Archivo", "Noto Sans SC", sans-serif; font-weight: 800; font-stretch: 118%; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
+.n small { font-family: "Noto Sans SC"; font-size: 0.5em; font-weight: 900; margin-left: 0.12em; letter-spacing: 0; }
+h2 { white-space: nowrap; font-size: 88px; font-weight: 900; line-height: 1.15; letter-spacing: -0.01em; }
+.abs { position: absolute; }
+.up { color: var(--jade); } .down { color: var(--red); }
+.dark .up { color: #35c3a4; } .dark .down { color: #ff6a57; } .dark .pan .up { color: var(--jade); } .dark .pan .down { color: var(--red); }
+
+/* 页眉：进度分段 + 品牌 + 演示标记 */
+#head { position: absolute; left: 72px; right: 72px; top: 96px; z-index: 50; color: #a9b4c0; }
+#bars { display: flex; gap: 10px; } #bars i { flex: 1; height: 8px; border-radius: 4px; overflow: hidden; position: relative; } #bars i::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0.28; } #bars b { display: block; height: 100%; width: 100%; background: currentColor; transform-origin: 0 50%; }
+#who { display: flex; justify-content: space-between; align-items: center; margin-top: 28px; font-size: 34px; }
+#who span:last-child { font-size: 28px; font-weight: 700; border: 3px solid currentColor; border-radius: 8px; padding: 4px 16px; }
+
+/* 字幕：说到哪个字，哪个字亮 */
+.cap { position: absolute; left: 60px; right: 60px; top: 1408px; z-index: 40; text-align: center; font-size: 62px; font-weight: 900; line-height: 1.3; }
+.cap p { display: inline-block; padding: 14px 34px 18px; border-radius: 18px; background: #0c1120; color: #75808d; white-space: nowrap; }
+
+/* 秤 */
+.scale svg { position: absolute; left: -72px; top: 0; width: 1080px; height: 1100px; overflow: visible; }
+.pan { position: absolute; width: 440px; padding: 34px 20px 38px; text-align: center; border-radius: 22px; background: var(--paper); color: var(--ink); }
+.pan em { display: block; font-style: normal; font-size: 46px; font-weight: 700; color: var(--mute); margin-bottom: 8px; } .pan .n { font-size: 98px; line-height: 1.05; }
+
+/* 大字 */
+.say { position: absolute; left: 0; right: 0; } .say span { display: inline-block; font-weight: 900; white-space: nowrap; } .say u { position: absolute; left: -10px; height: 22px; background: var(--red); text-decoration: none; transform-origin: 0 50%; border-radius: 4px; }
+
+/* 图表 */
+.col { position: absolute; border-radius: 10px; } .tick { position: absolute; font-size: 42px; font-weight: 700; color: var(--mute); text-align: center; white-space: nowrap; } .dark .tick { color: #a9b4c0; }
+.val { position: absolute; font-size: 84px; text-align: center; } .zero { position: absolute; left: 0; right: 0; height: 5px; background: var(--ink); } .dark .zero { background: #7d8a98; } .link { position: absolute; height: 4px; background: repeating-linear-gradient(90deg, var(--mute) 0 14px, transparent 14px 26px); transform-origin: 0 50%; }
+.gauge { position: absolute; left: 0; right: 0; } .gauge .t { font-size: 48px; color: var(--mute); } .gauge .n { font-size: 190px; line-height: 1.05; } .gauge .bar { position: relative; height: 44px; border-radius: 22px; margin-top: 22px; background: linear-gradient(90deg, #0a7d66, #d39a2f 55%, #d8372a); } .gauge .dot { position: absolute; top: -20px; width: 26px; height: 84px; margin-left: -13px; border-radius: 13px; background: var(--ink); border: 6px solid var(--paper); } .gauge .ends { display: flex; justify-content: space-between; font-size: 36px; color: var(--mute); margin-top: 26px; }
+
+/* 规则与印章 */
+.rule { position: absolute; left: 0; right: 0; height: 230px; border-top: 5px solid #35405a; display: flex; align-items: center; font-size: 74px; font-weight: 900; } .stamp { position: absolute; right: 6px; top: 34px; width: 210px; height: 160px; border: 10px solid; border-radius: 26px; display: grid; place-items: center; font-size: 72px; font-weight: 900; }
+.seal { position: absolute; left: 0; right: 0; top: 120px; height: 430px; border: 22px solid var(--ink); border-radius: 44px; display: grid; place-items: center; font-weight: 900; line-height: 1; } .jade .seal, .red .seal { border-color: #fff; }
+.until { position: absolute; left: 0; right: 0; font-size: 70px; font-weight: 900; display: flex; align-items: center; gap: 34px; } .until i { width: 54px; height: 54px; border: 10px solid currentColor; border-radius: 12px; flex: none; }
+.fin h1 { position: absolute; font-size: 250px; font-weight: 900; letter-spacing: 0.04em; line-height: 1; } .fin p { position: absolute; left: 0; right: 0; font-weight: 700; }

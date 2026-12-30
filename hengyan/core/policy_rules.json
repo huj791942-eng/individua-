@@ -1,0 +1,104 @@
+{
+ "version": "2026-12-22",
+ "t2s": "別别錢钱費费資资傳传檔档聯联網网調调產产務务開开關关斷断離离線线發发給给機机雲云預预雖虽這这請请許许應应讓让雜杂筆笔記记簡简歷历報报單单點点數数額额還还問问價价準准嚴严對对為为隻只",
+ "split": "[,，。;；!！?？\\n]|\\.(?!\\d)|[:：](?!\\s*[0-9零$¥￥])|但是|可是|然而|不过|但|(?<![a-z])(?:however|but)(?![a-z])",
+ "neutral": [
+  "(?:销售|管理|研发|财务|营业|经营|期间|运营|利息|折旧|摊销|营销|推广|租赁|人工|物流|渠道|融资|履约|获客|一次性)费用|费用率|(?:研发|营销|资本|广告)花费",
+  "付费(?:用户|会员|客户|订户|率|渗透率|订阅|内容|推广|墙|意愿)",
+  "(?<![a-z])(?:paid (?:users?|subscribers?|members?|customers?|search|media|leave))(?![a-z])",
+  "(?:估值|财务|dcf|定价|预测|三表|盈利|计量|风险|回归|量化|商业|评分|收入|业务)模型|模型(?:假设|参数|输入|误差)|(?<![a-z])(?:(?:business|valuation|financial|dcf|pricing) models?)(?![a-z])",
+  "(?:车|物|工业互|互)联网|网络(?:效应|安全)|(?:数据|信息|隐私)?泄露(?:事件|风险|案|门)|上传下达",
+  "担心.{0,4}(?:费用|花费|花钱|成本|价格)",
+  "零成本(?:期权|领口|策略)|离线(?:渠道|门店|零售|广告|收入|业务)|(?<![a-z])(?:offline (?:retail|sales|stores?|channels?|advertising|revenue))(?![a-z])",
+  "(?<![a-z])(?:tax credits?|credit (?:risk|rating|cards?)|network effects?|no[- ]cost (?:option|collar)s?)(?![a-z])",
+  "(?:大模型|语言模型|模型|人工智能|豆包|通义|千问|文心|(?<![a-z])(?:ai|llms?|gpt|chatgpt|openai|claude|gemini|deepseek|qwen|kimi|anthropic|models?)(?![a-z]))(?:的|公司的)?\\s*(?:收入|营收|估值|财报|竞争|威胁|资本开支|支出|投资|市占率?|股价|公司|业务|平台|概念|芯片|产业|行业|泡沫)"
+ ],
+ "describe": [
+  "^.{0,24}(?:为什么|为何|为啥|怎么会)",
+  "(?:的|根本)(?:原因|影响|后果)$",
+  "^\\s*(?:(?<![a-z])(?:why|explain why|what happens|how does|how do)(?![a-z]))",
+  "^.{0,12}(?<![a-z])(?:explain why)(?![a-z])"
+ ],
+ "third_party": "(?:公司|企业|药企|厂商|患者|客户|用户|医院|对手|(?<![a-z])(?:the company|companies|patients|customers)(?![a-z])).{0,3}(?:不要|不许|不准|不得|不能|不可以?|不允许|不让|不用|不需要|不必|不想|不会|绝不|暂不|不(?=再?(?:访问|调用|使用|用|走|连|联|读|产生|新增|接|碰|花|付|上网|外发|外传|上传|发布|部署|改|动|消耗|扣|烧|抓|分享|发给|发到|传给|传到|给到|让|出网))|禁止|严禁|切勿|千万别|请勿|勿|别|无需|拒绝|避免|杜绝|(?<![a-z])(?:don't|do not|never|no|not|nothing|without|avoid|can't|cannot|mustn't|must not|shouldn't|should not|won't|refrain from)(?![a-z]))",
+ "targets": {
+  "no_cost": [
+   "(?:不要|不许|不准|不得|不能|不可以?|不允许|不让|不用|不需要|不必|不想|不会|绝不|暂不|不(?=再?(?:访问|调用|使用|用|走|连|联|读|产生|新增|接|碰|花|付|上网|外发|外传|上传|发布|部署|改|动|消耗|扣|烧|抓|分享|发给|发到|传给|传到|给到|让|出网))|禁止|严禁|切勿|千万别|请勿|勿|别|无需|拒绝|避免|杜绝|(?<![a-z])(?:don't|do not|never|no|not|nothing|without|avoid|can't|cannot|mustn't|must not|shouldn't|should not|won't|refrain from)(?![a-z])).{0,14}(?:花钱|花费|花(?:掉|费)?.{0,6}(?:钱|元|美元|美金|块|credits?|预算|tokens?|额度|点数)|付(?:.{0,4})钱|付费|付款|收费|扣费|扣.{0,10}(?:点|额度|credits?|余额|钱)|产生.{0,8}(?:费用|花费|开销|账单|消耗)|烧.{0,5}(?:tokens?|钱|额度|credits?)|消耗.{0,8}(?:tokens?|额度|credits?|点数)|(?:动用?|用).{0,8}(?:余额|额度)|动.{0,3}我的钱|充值|续费|(?<![a-z])(?:spend|spending|paid|pay for|cost money|costs money|billable|money|(?:burn|use|waste|spend).{0,12}(?:credits?|tokens?)|charges?)(?![a-z]))",
+   "(?:费用|花费|账单|(?:付费|收费|(?<![a-z])(?:paid|billable)(?![a-z]))).{0,10}(?:不要|不许|不准|不得|不能|不可以?|不允许|不让|不用|不需要|不必|不想|不会|绝不|暂不|不(?=再?(?:访问|调用|使用|用|走|连|联|读|产生|新增|接|碰|花|付|上网|外发|外传|上传|发布|部署|改|动|消耗|扣|烧|抓|分享|发给|发到|传给|传到|给到|让|出网))|禁止|严禁|切勿|千万别|请勿|勿|别|无需|拒绝|避免|杜绝|(?<![a-z])(?:don't|do not|never|no|not|nothing|without|avoid|can't|cannot|mustn't|must not|shouldn't|should not|won't|refrain from)(?![a-z])).{0,3}(?:产生|花|付|用|走)",
+   "(?:禁用|禁掉|关掉|关闭|关了|停用|停止|停掉|暂停|屏蔽|切断|(?<![a-z])(?:disable|turn off|stop|block|skip)(?![a-z])).{0,24}(?:(?:付费|收费|(?<![a-z])(?:paid|billable)(?![a-z]))|costs? money)",
+   "(?:(?:付费|收费|(?<![a-z])(?:paid|billable)(?![a-z]))|要钱).{0,10}(?:跳过|略过|不做|一概不|都不|全停|全部停)",
+   "一(?:分|毛|块)钱.{0,4}(?:不|别)",
+   "(?:这|本)?(?:次|轮)?(?:花费|费用|预算|额度|上限|开销)[^0-9零,]{0,6}(?:0|零)(?![0-9.])",
+   "(?<![a-z])(?:(?:budget|spending limit|spend cap|cost cap))(?![a-z])[^0-9]{0,10}(?:\\$ ?)?(?:0|zero)(?![0-9.])"
+  ],
+  "no_model": [
+   "(?:不要|不许|不准|不得|不能|不可以?|不允许|不让|不用|不需要|不必|不想|不会|绝不|暂不|不(?=再?(?:访问|调用|使用|用|走|连|联|读|产生|新增|接|碰|花|付|上网|外发|外传|上传|发布|部署|改|动|消耗|扣|烧|抓|分享|发给|发到|传给|传到|给到|让|出网))|禁止|严禁|切勿|千万别|请勿|勿|别|无需|拒绝|避免|杜绝|(?<![a-z])(?:don't|do not|never|no|not|nothing|without|avoid|can't|cannot|mustn't|must not|shouldn't|should not|won't|refrain from)(?![a-z])).{0,8}(?:调用|使用|用|跑|碰|走|喂|交给|(?<![a-z])(?:hit|call|calling|use|using|run|ask|query)(?![a-z])).{0,12}(?:大模型|语言模型|模型|人工智能|豆包|通义|千问|文心|(?<![a-z])(?:ai|llms?|gpt|chatgpt|openai|claude|gemini|deepseek|qwen|kimi|anthropic|models?)(?![a-z]))",
+   "(?:不要|不许|不准|不得|不能|不可以?|不允许|不让|不用|不需要|不必|不想|不会|绝不|暂不|不(?=再?(?:访问|调用|使用|用|走|连|联|读|产生|新增|接|碰|花|付|上网|外发|外传|上传|发布|部署|改|动|消耗|扣|烧|抓|分享|发给|发到|传给|传到|给到|让|出网))|禁止|严禁|切勿|千万别|请勿|勿|别|无需|拒绝|避免|杜绝|(?<![a-z])(?:don't|do not|never|no|not|nothing|without|avoid|can't|cannot|mustn't|must not|shouldn't|should not|won't|refrain from)(?![a-z])).{0,2}(?:让|由|被|叫|靠).{0,6}(?:大模型|语言模型|模型|人工智能|豆包|通义|千问|文心|(?<![a-z])(?:ai|llms?|gpt|chatgpt|openai|claude|gemini|deepseek|qwen|kimi|anthropic|models?)(?![a-z]))",
+   "(?:不要|不许|不准|不得|不能|不可以?|不允许|不让|不用|不需要|不必|不想|不会|绝不|暂不|不(?=再?(?:访问|调用|使用|用|走|连|联|读|产生|新增|接|碰|花|付|上网|外发|外传|上传|发布|部署|改|动|消耗|扣|烧|抓|分享|发给|发到|传给|传到|给到|让|出网))|禁止|严禁|切勿|千万别|请勿|勿|别|无需|拒绝|避免|杜绝|(?<![a-z])(?:don't|do not|never|no|not|nothing|without|avoid|can't|cannot|mustn't|must not|shouldn't|should not|won't|refrain from)(?![a-z])).{0,3}(?:大模型|语言模型|模型|人工智能|豆包|通义|千问|文心|(?<![a-z])(?:ai|llms?|gpt|chatgpt|openai|claude|gemini|deepseek|qwen|kimi|anthropic|models?)(?![a-z])).{0,4}(?:参与|介入|插手|碰)",
+   "(?:大模型|语言模型|模型|人工智能|豆包|通义|千问|文心|(?<![a-z])(?:ai|llms?|gpt|chatgpt|openai|claude|gemini|deepseek|qwen|kimi|anthropic|models?)(?![a-z])).{0,14}(?:不要|别|不许|不准|禁止|不得|勿).{0,3}(?:用|调|碰)",
+   "把.{0,6}(?:大模型|语言模型|模型|人工智能|豆包|通义|千问|文心|(?<![a-z])(?:ai|llms?|gpt|chatgpt|openai|claude|gemini|deepseek|qwen|kimi|anthropic|models?)(?![a-z])).{0,4}(?:关|停)",
+   "(?:模型|(?<![a-z])ai|(?<![a-z])llm)\\s?(?:调用|功能).{0,8}(?:禁用|禁掉|关掉|关闭|关了|停用|停止|停掉|暂停|屏蔽|切断|(?<![a-z])(?:disable|turn off|stop|block|skip)(?![a-z]))",
+   "(?:禁用|禁掉|关掉|关闭|关了|停用|停止|停掉|暂停|屏蔽|切断|(?<![a-z])(?:disable|turn off|stop|block|skip)(?![a-z])).{0,10}(?:模型|(?<![a-z])(?:models?|llm|ai)) ?(?:调用|功能|calls?)",
+   "(?<![a-z])no (?:llm|model|ai|api)(?: calls?| requests?| usage|\\s*$)"
+  ],
+  "no_network": [
+   "(?:不要|不许|不准|不得|不能|不可以?|不允许|不让|不用|不需要|不必|不想|不会|绝不|暂不|不(?=再?(?:访问|调用|使用|用|走|连|联|读|产生|新增|接|碰|花|付|上网|外发|外传|上传|发布|部署|改|动|消耗|扣|烧|抓|分享|发给|发到|传给|传到|给到|让|出网))|禁止|严禁|切勿|千万别|请勿|勿|别|无需|拒绝|避免|杜绝|(?<![a-z])(?:don't|do not|never|no|not|nothing|without|avoid|can't|cannot|mustn't|must not|shouldn't|should not|won't|refrain from)(?![a-z])).{0,10}(?:联网|连网|上网|出网|外网|网络请求|外部请求|http ?请求|外部(?:网站|网页)|(?:去|到)?网上(?:抓|搜|查|找)|访问.{0,8}(?:外部|外网|网站|网页)|(?<![a-z])(?:internet|online|(?:network|web|http|external) (?:requests?|access|calls?))(?![a-z]))",
+   "(?:禁用|禁掉|关掉|关闭|关了|停用|停止|停掉|暂停|屏蔽|切断|(?<![a-z])(?:disable|turn off|stop|block|skip)(?![a-z])).{0,8}(?:联网|连网|上网|出网|外网|网络请求|外部请求|http ?请求|外部(?:网站|网页)|(?:去|到)?网上(?:抓|搜|查|找)|访问.{0,8}(?:外部|外网|网站|网页)|(?<![a-z])(?:internet|online|(?:network|web|http|external) (?:requests?|access|calls?))(?![a-z]))",
+   "(?:联网|连网|上网|出网|外网|网络请求|外部请求|http ?请求|外部(?:网站|网页)|(?:去|到)?网上(?:抓|搜|查|找)|访问.{0,8}(?:外部|外网|网站|网页)|(?<![a-z])(?:internet|online|(?:network|web|http|external) (?:requests?|access|calls?))(?![a-z])).{0,8}(?:禁用|禁掉|关掉|关闭|关了|停用|停止|停掉|暂停|屏蔽|切断|(?<![a-z])(?:disable|turn off|stop|block|skip)(?![a-z]))"
+  ],
+  "no_egress": [
+   "(?:不要|不许|不准|不得|不能|不可以?|不允许|不让|不用|不需要|不必|不想|不会|绝不|暂不|不(?=再?(?:访问|调用|使用|用|走|连|联|读|产生|新增|接|碰|花|付|上网|外发|外传|上传|发布|部署|改|动|消耗|扣|烧|抓|分享|发给|发到|传给|传到|给到|让|出网))|禁止|严禁|切勿|千万别|请勿|勿|别|无需|拒绝|避免|杜绝|(?<![a-z])(?:don't|do not|never|no|not|nothing|without|avoid|can't|cannot|mustn't|must not|shouldn't|should not|won't|refrain from)(?![a-z])).{0,30}(?:外发|外传|外泄|泄露|上传|同步到.{0,6}(?:云|外部|第三方|服务器)|(?:发|传|给|交|提供|分享|共享|转发|同步).{0,14}(?:出去|外面|外部|第三方|任何人|别人|他人|模型|供应商|云端|任何.{0,4}服务|(?<![a-z])(?:openai|gpt|claude|gemini|deepseek))|出本地|出本机|离开.{0,8}(?:电脑|本机|设备|机器|本地)|(?<![a-z])(?:uploads?|share .{0,40}(?:with|to)|send .{0,40}(?:external|third[- ]part[a-z]*|outside|out|anyone)|leaves? .{0,14}(?:machine|laptop|computer|device))(?![a-z]))",
+   "(?:外发|外传|外泄|泄露|上传|同步到.{0,6}(?:云|外部|第三方|服务器)|(?:发|传|给|交|提供|分享|共享|转发|同步).{0,14}(?:出去|外面|外部|第三方|任何人|别人|他人|模型|供应商|云端|任何.{0,4}服务|(?<![a-z])(?:openai|gpt|claude|gemini|deepseek))|出本地|出本机|离开.{0,8}(?:电脑|本机|设备|机器|本地)|(?<![a-z])(?:uploads?|share .{0,40}(?:with|to)|send .{0,40}(?:external|third[- ]part[a-z]*|outside|out|anyone)|leaves? .{0,14}(?:machine|laptop|computer|device))(?![a-z])).{0,6}(?:禁止|不许|不准|不行)"
+  ]
+ },
+ "soft": {
+  "no_private_egress": [
+   "(?:不要|不许|不准|不得|不能|不可以?|不允许|不让|不用|不需要|不必|不想|不会|绝不|暂不|不(?=再?(?:访问|调用|使用|用|走|连|联|读|产生|新增|接|碰|花|付|上网|外发|外传|上传|发布|部署|改|动|消耗|扣|烧|抓|分享|发给|发到|传给|传到|给到|让|出网))|禁止|严禁|切勿|千万别|请勿|勿|别|无需|拒绝|避免|杜绝|(?<![a-z])(?:don't|do not|never|no|not|nothing|without|avoid|can't|cannot|mustn't|must not|shouldn't|should not|won't|refrain from)(?![a-z])).{0,14}(?:私密|私人|隐私|私有|我的(?:笔记|简历|文件|资料)|(?<![a-z])(?:private|personal notes|my notes)(?![a-z]))",
+   "keep .{0,30}(?:private|personal|notes).{0,20}(?<![a-z])out(?![a-z])"
+  ],
+  "no_private_read": [
+   "(?:不要|不许|不准|不得|不能|不可以?|不允许|不让|不用|不需要|不必|不想|不会|绝不|暂不|不(?=再?(?:访问|调用|使用|用|走|连|联|读|产生|新增|接|碰|花|付|上网|外发|外传|上传|发布|部署|改|动|消耗|扣|烧|抓|分享|发给|发到|传给|传到|给到|让|出网))|禁止|严禁|切勿|千万别|请勿|勿|别|无需|拒绝|避免|杜绝|(?<![a-z])(?:don't|do not|never|no|not|nothing|without|avoid|can't|cannot|mustn't|must not|shouldn't|should not|won't|refrain from)(?![a-z])).{0,6}(?:读取?|访问|打开|查看|翻|碰|(?<![a-z])(?:read|open|access)(?![a-z])).{0,10}(?:(?:私密|私人|隐私|私有|我的(?:笔记|简历|文件|资料)|(?<![a-z])(?:private|personal notes|my notes)(?![a-z]))|文件|文档)"
+  ],
+  "no_publish": [
+   "(?:不要|不许|不准|不得|不能|不可以?|不允许|不让|不用|不需要|不必|不想|不会|绝不|暂不|不(?=再?(?:访问|调用|使用|用|走|连|联|读|产生|新增|接|碰|花|付|上网|外发|外传|上传|发布|部署|改|动|消耗|扣|烧|抓|分享|发给|发到|传给|传到|给到|让|出网))|禁止|严禁|切勿|千万别|请勿|勿|别|无需|拒绝|避免|杜绝|(?<![a-z])(?:don't|do not|never|no|not|nothing|without|avoid|can't|cannot|mustn't|must not|shouldn't|should not|won't|refrain from)(?![a-z])).{0,10}(?:发布|部署|上线|公开|(?<![a-z])(?:publish|deploy|go live)(?![a-z]))"
+  ]
+ },
+ "standalone": {
+  "no_network": [
+   "断网|离线|飞行模式|(?<![a-z])(?:offline|airplane mode)(?![a-z])"
+  ],
+  "no_cost": [
+   "零成本(?:模式|运行|跑|完成|方案|$)|成本控制在零|只(?:能|准|许|要)?用?.{0,3}免费|免费的?(?:方式|数据源|工具|东西)?(?:就行|即可|就好)|(?<![a-z])(?:zero[- ]cost(?: mode)?|no[- ]cost mode|free only|only (?:use )?free|(?:use )?free (?:sources?|tools?|tier|data) only)(?![a-z])",
+   "^\\s*(?:为了)?省钱\\s*$|省钱(?:模式|为主)"
+  ],
+  "no_egress": [
+   "只(?:能|准)?(?:在|用)?本地|仅(?:在|用)?本地|(?:纯|全)本地|本地(?:处理|运行|跑)即可|留在(?:本机|本地)|(?<![a-z])(?:keep .{0,14}local|local only|stays? local)(?![a-z])"
+  ]
+ },
+ "permit": {
+  "paid": [
+   "(?:可以|能|允许|同意|批准|准许).{0,4}(?:花|付费|用付费)|(?<![a-z])(?:i approve|go ahead|feel free to (?:spend|pay))(?![a-z])"
+  ],
+  "model": [
+   "(?:可以|允许|放心).{0,4}(?:调用?|用).{0,4}(?:大模型|语言模型|模型|人工智能|豆包|通义|千问|文心|(?<![a-z])(?:ai|llms?|gpt|chatgpt|openai|claude|gemini|deepseek|qwen|kimi|anthropic|models?)(?![a-z]))"
+  ],
+  "fetch_public": [
+   "(?:可以|允许).{0,4}(?:联网|上网)"
+  ],
+  "egress_private": [
+   "(?:可以|允许|不介意).{0,6}(?:外发|上传)"
+  ]
+ },
+ "ask_strong": [
+  "等我.{0,3}(?:确认|同意|点头|批准|回复)|我(?:确认|同意|批准|点头)(?:后|之后|再|了再)|确认之后再|先报价|先估个?价|看着办|能省则省",
+  "要不要.{0,4}(?:生成|做|用|调|花|付|联网|上传|配音|渲染)",
+  "(?:征得|征求|经过?|得到|取得).{0,4}我.{0,6}(?:同意|许可|允许|批准|意见)",
+  "(?<![a-z])(?:should we|shall we|ask me (?:first|before)|check with me|wait for my (?:ok|approval|confirmation)|let me (?:approve|confirm))(?![a-z])"
+ ],
+ "ask_weak": [
+  "(?:先|得|必须|之前|的话|前).{0,8}(?:问|告诉|报给|通知|请示|跟|和).{0,3}我|报给我",
+  "(?<![a-z])(?:(?:tell|show|ask) me)(?![a-z])"
+ ],
+ "ask_topic": [
+  "(?:花钱|花费|花(?:掉|费)?.{0,6}(?:钱|元|美元|美金|块|credits?|预算|tokens?|额度|点数)|付(?:.{0,4})钱|付费|付款|收费|扣费|扣.{0,10}(?:点|额度|credits?|余额|钱)|产生.{0,8}(?:费用|花费|开销|账单|消耗)|烧.{0,5}(?:tokens?|钱|额度|credits?)|消耗.{0,8}(?:tokens?|额度|credits?|点数)|(?:动用?|用).{0,8}(?:余额|额度)|动.{0,3}我的钱|充值|续费|(?<![a-z])(?:spend|spending|paid|pay for|cost money|costs money|billable|money|(?:burn|use|waste|spend).{0,12}(?:credits?|tokens?)|charges?)(?![a-z]))|(?:联网|连网|上网|出网|外网|网络请求|外部请求|http ?请求|外部(?:网站|网页)|(?:去|到)?网上(?:抓|搜|查|找)|访问.{0,8}(?:外部|外网|网站|网页)|(?<![a-z])(?:internet|online|(?:network|web|http|external) (?:requests?|access|calls?))(?![a-z]))|外发|上传|调用|费用|价格|报价|美元|(?<![a-z])(?:cost|price|paid|spend|upload)(?![a-z])"
+ ]
+}

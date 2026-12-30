@@ -1,0 +1,13 @@
+node_modules/
+out/
+.tools/
+video/.tools/
+video/__pycache__/
+__pycache__/
+*.pyc
+# 研究和持仓是私人的：导出的数据、素材、成片都不进仓库
+*.private.json
+private/
+*.mp4
+*.wav
+*.mp3

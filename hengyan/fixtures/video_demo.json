@@ -1,0 +1,39 @@
+{
+  "contract": "hengyan.storyboard/1",
+  "title": "利润涨了 42%，现金却在往外流",
+  "subject": "云杉存储",
+  "badge": "演示 · 公司与数字均虚构",
+  "data_as_of": "2026-12-20",
+  "disclaimer": "仅为研究记录，不构成投资建议",
+  "voice": { "sid": 58, "speed": 1.05 },
+  "shots": [
+    { "id": "S1", "narration": "利润涨了 42%，现金却往外流了 18.6 亿。", "evidence_ids": ["E-0001", "E-0002"],
+      "calc": [{ "show": "42%", "expr": "17.0/12.0-1" }, { "show": "18.6", "expr": "24.8-6.2" }],
+      "visual": { "kind": "balance", "title": "赚的钱，去哪了？", "left": { "label": "净利润", "show": "+42%", "cue": "利润" }, "right": { "label": "自由现金流", "show": "-18.6 亿", "cue": "现金" } } },
+    { "id": "S2", "narration": "这种公司，先别看利润。先看自由现金流。", "evidence_ids": [],
+      "visual": { "kind": "statement", "lines": [{ "text": "先别看利润", "cue": "先别看利润", "strike": true }, { "text": "先看自由现金流", "cue": "先看自由" }] } },
+    { "id": "S3", "narration": "去年经营进账 6.2 亿，买设备花掉 24.8 亿。两个数一减，倒贴 18.6 亿。", "evidence_ids": ["E-0002"],
+      "calc": [{ "show": "18.6", "expr": "24.8-6.2" }],
+      "visual": { "kind": "waterfall", "title": "钱是怎么没的", "unit": "亿", "steps": [{ "label": "经营现金流", "value": 6.2, "cue": "经营进账" }, { "label": "资本开支", "value": -24.8, "cue": "买设备" }], "total": { "label": "自由现金流", "value": -18.6, "cue": "倒贴" } } },
+    { "id": "S4", "narration": "而且一年比一年差。2023 年还剩 8.4 亿，第二年就开始倒贴。", "evidence_ids": ["E-0002", "E-0003"],
+      "calc": [{ "show": "18.6", "expr": "24.8-6.2" }],
+      "visual": { "kind": "bars", "title": "自由现金流", "unit": "亿", "items": [{ "label": "2023", "value": 8.4, "cue": "还剩" }, { "label": "2024", "value": -3.2, "cue": "第二年" }, { "label": "2025", "value": -18.6, "cue": "倒贴" }] } },
+    { "id": "S5", "narration": "价格呢？比 200 周均线高出 62%，市盈率排在两年里最贵的那一头。", "evidence_ids": ["E-0004"], "not_data": [200, 2],
+      "visual": { "kind": "gauges", "title": "现在贵不贵", "items": [{ "label": "比 200 周均线", "show": "+62%", "value": 62, "min": -40, "max": 100, "ends": ["便宜", "贵"], "cue": "比 200" }, { "label": "2 年市盈率位置", "show": "88%", "value": 88, "min": 0, "max": 100, "ends": ["最低", "最高"], "cue": "市盈率" }] } },
+    { "id": "S6", "narration": "对照我的三条规则。护城河，过了。现金流，没过。价格，也没过。", "evidence_ids": [],
+      "visual": { "kind": "rules", "title": "我的三条规则", "items": [{ "text": "说得出护城河", "status": "pass", "cue": "过了" }, { "text": "自由现金流为正", "status": "fail", "cue": "没过。" }, { "text": "价格离均线不远", "status": "fail", "cue": "也没过" }] } },
+    { "id": "S7", "narration": "所以结论是，观察。等资本开支降下来，自由现金流转正，再重新看。", "evidence_ids": [],
+      "visual": { "kind": "verdict", "word": "观察", "cue": "观察", "until": [{ "text": "资本开支降下来", "cue": "等资本" }, { "text": "自由现金流转正", "cue": "自由现金流转正" }] } },
+    { "id": "S8", "narration": "以上是演示数据，公司是虚构的。仅为研究记录，不构成投资建议。", "evidence_ids": [],
+      "visual": { "kind": "end", "disclaimer": "仅为研究记录，不构成投资建议", "asof": "研究截止日 2026-12-20", "note": "演示数据，公司虚构" } }
+  ],
+  "evidence": {
+    "contract": "hengyan.evidence/1", "exported_at": "2026-12-20T10:00:00+08:00", "notes": "虚构示例数据，不代表任何真实公司",
+    "evidence": [
+      { "id": "E-0001", "version": 1, "supersedes": null, "title": "云杉存储 2025 年报（虚构）", "tier": "A", "source_type": "announcement", "publisher": "示例交易所", "url": "https://example.com/E-0001.pdf", "published_at": "2026-03-28", "retrieved_at": "2026-12-20T02:00:00Z", "locator": "利润表", "quote": "净利润 17.0 亿，上年 12.0 亿", "visibility": "public" },
+      { "id": "E-0002", "version": 1, "supersedes": null, "title": "云杉存储 2025 年报（虚构）", "tier": "A", "source_type": "announcement", "publisher": "示例交易所", "url": "https://example.com/E-0001.pdf", "published_at": "2026-03-28", "retrieved_at": "2026-12-20T02:00:00Z", "locator": "现金流量表", "quote": "经营活动现金流净额 6.2 亿；购建固定资产支付 24.8 亿", "visibility": "public" },
+      { "id": "E-0003", "version": 1, "supersedes": null, "title": "云杉存储 2024 年报（虚构）", "tier": "A", "source_type": "announcement", "publisher": "示例交易所", "url": "https://example.com/E-0003.pdf", "published_at": "2025-03-30", "retrieved_at": "2026-12-20T02:00:00Z", "locator": "现金流量表", "quote": "自由现金流：2023 年 8.4 亿，2024 年 -3.2 亿", "visibility": "public" },
+      { "id": "E-0004", "version": 1, "supersedes": null, "title": "行情快照（虚构）", "tier": "B", "source_type": "market_data", "publisher": "示例行情", "url": "https://example.com/quote", "published_at": "2026-12-19", "retrieved_at": "2026-12-20T02:00:00Z", "locator": "周线", "quote": "较 200 周均线 +62%；2 年市盈率分位 88%", "visibility": "public" }
+    ]
+  }
+}
