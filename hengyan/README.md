@@ -68,6 +68,7 @@ npm run build:web && npm run check:web
 | `investor/` | 规则、日志、公司、组合、照镜子、每日简报。网页和命令行共用 |
 | `video/` | 分镜检查、配音、时间轴、画面、混音、质检、粗剪 |
 | `web/` | 网页 |
+| `handoff/` | 让 Codex 把 6.0 源码打包的说明和脚本。`node handoff/build_request.mjs` 生成一个可以直接发的文件 |
 | `docs/` | GitHub 资源报告、核查回执 |
 
 ## 底线
